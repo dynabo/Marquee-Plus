@@ -52,6 +52,7 @@ final class NativeSession implements SessionInterface
     public function __construct(
         private readonly int $lifetime,
         private readonly string $savePath,
+        private readonly string $scope = '',
     ) {
     }
 
@@ -126,17 +127,17 @@ final class NativeSession implements SessionInterface
 
     public function get(string $key, mixed $default = null): mixed
     {
-        return $_SESSION[$key] ?? $default;
+        return $_SESSION[$this->scope . $key] ?? $default;
     }
 
     public function set(string $key, mixed $value): void
     {
-        $_SESSION[$key] = $value;
+        $_SESSION[$this->scope . $key] = $value;
     }
 
     public function has(string $key): bool
     {
-        return isset($_SESSION[$key]);
+        return isset($_SESSION[$this->scope . $key]);
     }
 
     public function regenerate(): void
@@ -153,6 +154,17 @@ final class NativeSession implements SessionInterface
 
     public function clear(): void
     {
+        if ($this->scope !== '') {
+            foreach (array_keys($_SESSION ?? []) as $key) {
+                if (str_starts_with((string) $key, $this->scope)) {
+                    unset($_SESSION[$key]);
+                }
+            }
+            $this->regenerate();
+
+            return;
+        }
+
         $_SESSION = [];
         if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
             session_destroy();

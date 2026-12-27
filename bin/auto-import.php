@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Config\ServerProfile;
 use App\Plex\Import\AutoImportService;
 use App\Plex\PlexFailureMessage;
 
@@ -9,18 +10,18 @@ use function App\buildContainer;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
-$container = buildContainer();
-$service = $container->get(AutoImportService::class);
-
-try {
-    $result = $service->run();
-    fwrite(STDOUT, ($result?->summary() ?? 'Auto-import skipped.') . PHP_EOL);
-    exit(0);
-} catch (Throwable $e) {
-    // Same source-aware remedy the interface gives. This log is where an
-    // operator looks when scheduled imports stop working, so "check PLEX_TOKEN"
-    // has to be wrong here too when the token came from signing in.
-    $message = $container->get(PlexFailureMessage::class);
-    fwrite(STDERR, 'Auto-import failed: ' . $message->for($e) . PHP_EOL);
-    exit(1);
+$primary = ServerProfile::primary();
+$failed = false;
+foreach ($primary->dual ? [$primary, $primary->other()] : [$primary] as $server) {
+    $prefix = $server->dual ? '[' . $server->label . '] ' : '';
+    $container = buildContainer(server: $server);
+    try {
+        $result = $container->get(AutoImportService::class)->run();
+        fwrite(STDOUT, $prefix . ($result?->summary() ?? 'Auto-import skipped.') . PHP_EOL);
+    } catch (Throwable $e) {
+        $failed = true;
+        $message = $container->get(PlexFailureMessage::class);
+        fwrite(STDERR, $prefix . 'Auto-import failed: ' . $message->for($e) . PHP_EOL);
+    }
 }
+exit($failed ? 1 : 0);

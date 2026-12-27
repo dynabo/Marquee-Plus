@@ -194,7 +194,7 @@ final class SettingsTrayTest extends TestCase
     {
         $bind = $this->method('_bindSettingsForm');
 
-        self::assertStringContainsString('form[action="/settings"]', $bind);
+        self::assertStringContainsString('form[action$="/settings"]', $bind);
         self::assertStringContainsString('e.preventDefault()', $bind);
         self::assertStringContainsString('self.saveSettings(form)', $bind);
 

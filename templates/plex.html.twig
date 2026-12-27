@@ -6,7 +6,7 @@
 {% block title %}Import from Plex · {{ site_title }}{% endblock %}
 
 {% block content %}
-    <p><a class="search__clear" href="{{ back_url }}">&larr; Back to gallery</a></p>
+    <p><a class="search__clear" href="{{ server_path }}{{ back_url }}">&larr; Back to gallery</a></p>
     <h1>Import from Plex</h1>
 
     {% if flash %}
@@ -23,7 +23,7 @@
                    edit a compose file would send them somewhere that no longer
                    configures anything. #}
                 <p>No libraries are available to import — every one of them is
-                   excluded. Change that in <a href="/settings">Settings</a>.</p>
+                   excluded. Change that in <a href="{{ server_path }}/settings">Settings</a>.</p>
             {% else %}
                 <p>No movie or TV libraries were found on your Plex server.</p>
             {% endif %}
@@ -31,7 +31,7 @@
     {% else %}
         {% set movie_count = libraries|filter(l => l.isMovie)|length %}
         {% set tv_count = libraries|filter(l => not l.isMovie)|length %}
-        <form class="panel form" method="post" action="/plex/import"
+        <form class="panel form" method="post" action="{{ server_path }}/plex/import"
               x-data="{
                   type: '',
                   sections: [],

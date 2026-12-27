@@ -303,6 +303,34 @@ body {
     text-decoration: none;
 }
 
+.server-switch {
+    display: flex;
+    margin-inline: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    padding: 3px;
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.server-switch a {
+    padding: 9px;
+    max-width: min(18vw, 9rem);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-radius: var(--radius-sm);
+}
+
+.server-switch a:hover { background: var(--surface-3); }
+.server-switch a[aria-current] { background: var(--accent); color: #1c1e24; }
+
+@media (max-width: 860px) {
+    html[data-server-path] .brand span { display: none; }
+    .server-switch a { max-width: 25vw; padding-inline: 5px; }
+}
+
 .topnav {
     display: flex;
     align-items: center;

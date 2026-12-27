@@ -14,6 +14,7 @@ use App\Controller\PlexConnectionController;
 use App\Controller\PlexImportController;
 use App\Controller\PlexPosterImageController;
 use App\Controller\PosterController;
+use App\Controller\PosterCopyController;
 use App\Controller\PosterImageController;
 use App\Controller\PosterWallController;
 use App\Controller\SettingsController;
@@ -53,6 +54,7 @@ function registerRoutes(App $app): void
 
     $app->post('/library/{category}/change/upload', [ChangePosterController::class, 'upload']);
     $app->post('/library/{category}/change/url', [ChangePosterController::class, 'url']);
+    $app->post('/library/{category}/copy', [PosterCopyController::class, 'copy']);
     $app->post('/library/{category}/send-to-plex', [ChangePosterController::class, 'sendToPlex']);
     $app->post('/library/{category}/fetch-from-plex', [ChangePosterController::class, 'fetchFromPlex']);
     $app->get('/library/{category}/find-posters', [ChangePosterController::class, 'findPosters']);

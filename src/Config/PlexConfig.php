@@ -60,10 +60,10 @@ final class PlexConfig
      * They are read here rather than deeper in the application so that the
      * "read configuration once at bootstrap" rule still holds.
      */
-    public static function resolve(PlexConnectionStore $connection, SettingsStore $settings): self
+    public static function resolve(PlexConnectionStore $connection, SettingsStore $settings, ?ServerProfile $server = null): self
     {
         return new self(
-            serverUrl: self::serverUrl(Env::str('PLEX_SERVER_URL', '')),
+            serverUrl: self::serverUrl(Env::str($server->urlKey ?? 'PLEX_SERVER_URL', '')),
             token: $connection->token() ?? '',
             connectTimeout: max(self::MINIMUM_TIMEOUT, $settings->int(SettingKey::PlexConnectTimeout)),
             requestTimeout: max(self::MINIMUM_TIMEOUT, $settings->int(SettingKey::PlexRequestTimeout)),

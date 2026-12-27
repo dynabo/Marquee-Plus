@@ -109,6 +109,15 @@ Anyone with access to Marquee can then edit posters. Match `PUID` and `PGID`
 to the host user that owns `./marquee/config` and keep this directory across
 updates. It holds the Plex connection, settings and posters.
 
+**Optional second server.** Add these lines to the same `.env` file and
+use the updated Compose file. Keep each server in its own slot across updates.
+
+```dotenv
+PLEX_SERVER_NAME=Home
+PLEX_SERVER_URL_2=http://192.168.1.11:32400
+PLEX_SERVER_NAME_2=Family
+```
+
 **2. Start it:**
 
 ```bash
@@ -118,6 +127,26 @@ docker compose up -d
 **3. Open `http://<host>:1818` and link Plex** with the account that owns your server.
 
 **4. Go to Import from Plex** to pull in your posters.
+
+With two servers, use the header selector and repeat steps 3 and 4 for each
+one. Choose the respective owner's Plex account in the Plex sign-in window.
+If Plex remembers the previous account, sign out of plex.tv before linking
+the next owner. With `PLEX_LOGIN_REQUIRED=TRUE`, sign in to both in the same
+browser to copy posters. With `FALSE`, anyone who can reach Marquee can
+manage both linked servers.
+
+Each server has its own import schedule, settings, gallery and Plex connection.
+The first keeps its original paths. The second uses `/server-2/` in the browser,
+`/config/data/server-2` and `/config/posters/server-2`. Clearing `PLEX_SERVER_URL_2`
+hides the second server and preserves its data.
+
+After a successful poster change or **Send to Plex**, Marquee looks for one
+imported match on the other server. It checks media type and TMDB ID, plus
+season number for seasons. Without a source ID, it uses exact title and year
+for movies and shows, or an exact collection title. Ambiguous matches are
+skipped. Confirm the destination to replace that poster in the other gallery
+and on Plex. Cancelling leaves the first change in place. Imports, deletions
+and settings changes never propagate.
 
 <details>
 <summary><strong><code>docker compose</code> says "command not found"?</strong></summary>
@@ -374,6 +403,8 @@ what can't be a setting:
 | Variable | Description | Default |
 | --- | --- | --- |
 | `PLEX_SERVER_URL` | **Required.** Your Plex server's address, e.g. `http://10.0.0.5:32400`. Read on every start, so changing it is a compose edit and `docker compose up -d`. [Why it isn't a setting](#connecting-to-plex) | _(unset)_ |
+| `PLEX_SERVER_URL_2` | Optional second Plex address. Enables the server selector. | _(unset)_ |
+| `PLEX_SERVER_NAME` and `PLEX_SERVER_NAME_2` | Labels in the selector and copy confirmation. | Server 1 and Server 2 |
 | `PLEX_LOGIN_REQUIRED` | In this fork, `TRUE` requires each browser to sign in as the Plex server owner. `FALSE` lets browsers manage posters using the persistent connection after the owner links the server once. Recreate the service to apply changes. | `TRUE` |
 | `PUID` / `PGID` | User / group id that owns the `/config` volume | `911` |
 | `TZ` | Timezone (e.g. `America/New_York`) | `Etc/UTC` |

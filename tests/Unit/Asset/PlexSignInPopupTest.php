@@ -76,7 +76,7 @@ final class PlexSignInPopupTest extends TestCase
         // for anyone the gate sent here it is the last thing in the way.
         $watch = $this->between('_watch: function (deadline)', '_closeWindow: function ()');
 
-        self::assertStringContainsString("window.location.href = '/';", $watch);
+        self::assertStringContainsString("window.location.href = serverPath + '/';", $watch);
         self::assertStringNotContainsString('window.location.reload()', $watch);
     }
 

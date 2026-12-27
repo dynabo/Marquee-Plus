@@ -62,6 +62,7 @@ abstract class AppTestCase extends TestCase
             // PLEX_TOKEN is cleared rather than set: it is no longer a credential,
             // and leaving it set would raise the "no longer used" notice everywhere.
             'PLEX_SERVER_URL' => '',
+            'PLEX_SERVER_URL_2' => '',
             'PLEX_TOKEN' => '',
             'PLEX_REMOVE_OVERLAY_LABEL' => 'false',
             'EXCLUDED_LIBRARIES' => '',

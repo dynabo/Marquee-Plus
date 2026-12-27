@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-use function App\createApp;
+use function App\handleRequest;
+
+use Slim\Factory\ServerRequestCreatorFactory;
+use Slim\ResponseEmitter;
 
 // When running under `php -S` (development), serve existing static files directly.
 if (PHP_SAPI === 'cli-server') {
@@ -14,4 +17,5 @@ if (PHP_SAPI === 'cli-server') {
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
-createApp()->run();
+$request = ServerRequestCreatorFactory::create()->createServerRequestFromGlobals();
+(new ResponseEmitter())->emit(handleRequest($request));

@@ -8,7 +8,7 @@
 
 {% block content %}
 <div class="settings">
-    <p><a class="search__clear" href="{{ back_url }}">&larr; Back to gallery</a></p>
+    <p><a class="search__clear" href="{{ server_path }}{{ back_url }}">&larr; Back to gallery</a></p>
     <h1>Settings</h1>
     <p class="stats">Changes take effect on the next page you load. Nothing here
        needs the container restarted.</p>
@@ -22,7 +22,7 @@
            {{ errors|length == 1 ? 'field marked below' : 'fields marked below' }}.</p>
     {% endif %}
 
-    <form method="post" action="/settings" class="settings__form">
+    <form method="post" action="{{ server_path }}/settings" class="settings__form">
         {{ csrf_field() }}
 
         <section class="panel form-section">

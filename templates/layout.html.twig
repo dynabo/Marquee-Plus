@@ -1,6 +1,6 @@
 {% import 'partials/_nav_macros.html.twig' as nav %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"{% if server.dual %} data-server-path="{{ server_path }}"{% endif %}>
 <head>
     <meta charset="utf-8">
     {# `interactive-widget=resizes-content` is load-bearing for the pinned mobile
@@ -23,7 +23,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="{{ app_name }}">
-    <title>{% block title %}{{ site_title }}{% endblock %}</title>
+    <title>{% if server.dual %}{{ server.label }} · {% endif %}{% block title %}{{ site_title }}{% endblock %}</title>
     <link rel="stylesheet" href="{{ asset('/assets/app.css') }}">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -34,7 +34,7 @@
 </head>
 <body>
     <header class="topbar">
-        <a class="brand" href="/">
+        <a class="brand" href="{{ server_path }}/">
             <svg class="brand__logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
                 <rect width="64" height="64" rx="12" fill="#1c1e24"/>
                 <rect x="12" y="16" width="17" height="32" rx="3" fill="#b9800c" transform="rotate(-10 20.5 32)"/>
@@ -44,6 +44,14 @@
             </svg>
             <span>{{ site_title }}</span>
         </a>
+        {% if server.dual %}
+            <nav class="server-switch" aria-label="Plex server">
+                {% for profile in server.second ? [server.other, server] : [server, server.other] %}
+                    <a href="{{ profile.prefix }}/" title="{{ profile.label }}"
+                       {% if profile.second == server.second %}aria-current="true"{% endif %}>{{ profile.label }}</a>
+                {% endfor %}
+            </nav>
+        {% endif %}
         {% block nav %}
             {# The mobile menu (hamburger + tray) is always available so the
                secondary navigation stays reachable on a phone; only the Log out

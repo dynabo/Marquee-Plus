@@ -34,7 +34,7 @@
         return;
     }
 
-    fetch('/version', { headers: { Accept: 'application/json' } })
+    fetch((document.documentElement.dataset.serverPath || '') + '/version', { headers: { Accept: 'application/json' } })
         .then(function (res) { return res.ok ? res.json() : null; })
         .then(function (data) {
             if (data && data.updateAvailable && data.latest) {

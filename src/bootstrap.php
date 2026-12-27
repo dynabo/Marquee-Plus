@@ -15,6 +15,8 @@ use App\Config\AutoImportConfig;
 use App\Config\LibraryExclusions;
 use App\Config\PlexConfig;
 use App\Config\PosterConfig;
+use App\Config\ServerProfile;
+use App\Controller\PosterCopyController;
 use App\Controller\PosterWallController;
 use App\Database\Database;
 use App\Plex\Connection\PlexConnectionState;
@@ -26,6 +28,7 @@ use App\Plex\Import\ImportService;
 use App\Plex\PlexClient;
 use App\Plex\PlexPosterWriter;
 use App\Plex\SignedImagePath;
+use App\Poster\Edit\CopyDestination;
 use App\Poster\Edit\PosterUrlFetcher;
 use App\Poster\Edit\PublicAddressPolicy;
 use App\Poster\FilesystemPosterStorage;
@@ -54,6 +57,8 @@ use GuzzleHttp\ClientInterface;
 use Monolog\Handler\StreamHandler;
 use Monolog\Level;
 use Monolog\Logger;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use Slim\App;
 use Slim\Factory\AppFactory;
@@ -76,10 +81,24 @@ function readVersion(): string
  *
  * @param array<string, mixed> $overrides definitions that replace the defaults (used by tests)
  */
-function buildContainer(array $overrides = []): Container
+function buildContainer(array $overrides = [], ?ServerProfile $server = null): Container
 {
     $builder = new ContainerBuilder();
     $builder->addDefinitions([
+        ServerProfile::class => $server ?? ServerProfile::primary(),
+        // Only a copy request builds a second set of services. Its session
+        // reads the other owner's keys from the already active PHP session.
+        'copy.target' => static function (ServerProfile $server): ?CopyDestination {
+            if (!$server->dual) {
+                return null;
+            }
+
+            /** @var CopyDestination $destination */
+            $destination = buildContainer(server: $server->other())->get(CopyDestination::class);
+
+            return $destination;
+        },
+        PosterCopyController::class => \DI\autowire()->constructorParameter('target', \DI\get('copy.target')),
         // The settings store comes first: every configuration object below is
         // resolved from it. Its own location cannot, which is why the data
         // directory is asked for separately rather than through AppConfig —
@@ -88,15 +107,15 @@ function buildContainer(array $overrides = []): Container
         // Seeding happens here rather than in a bootstrap step of its own so
         // that it cannot be skipped by any entry point. The store refuses a
         // second seed, so constructing it repeatedly is harmless.
-        SettingsStore::class => static function (): SettingsStore {
-            $store = new SettingsStore(AppConfig::dataDir());
+        SettingsStore::class => static function (ServerProfile $server): SettingsStore {
+            $store = new SettingsStore(AppConfig::dataDir($server));
             (new SettingsSeeder($store))->seed();
 
             return $store;
         },
         SupersededEnvironment::class => static fn (): SupersededEnvironment => new SupersededEnvironment(),
         SettingsForm::class => static fn (SettingsStore $settings): SettingsForm => new SettingsForm($settings),
-        AppConfig::class => static fn (SettingsStore $settings): AppConfig => AppConfig::resolve($settings),
+        AppConfig::class => static fn (SettingsStore $settings, ServerProfile $server): AppConfig => AppConfig::resolve($settings, $server),
         AuthConfig::class => static fn (SettingsStore $settings): AuthConfig => AuthConfig::resolve($settings),
         PosterConfig::class => static fn (SettingsStore $settings): PosterConfig => PosterConfig::resolve($settings),
         PlexConnectionStore::class => static fn (AppConfig $app): PlexConnectionStore
@@ -105,8 +124,8 @@ function buildContainer(array $overrides = []): Container
             => new HiddenTitleStore($app->dataDir, $logger),
         PlexPinClient::class => static fn (ClientInterface $http, PlexConnectionStore $store): PlexPinClient
             => new PlexPinClient($http, $store, readVersion()),
-        PlexConfig::class => static fn (PlexConnectionStore $connection, SettingsStore $settings): PlexConfig
-            => PlexConfig::resolve($connection, $settings),
+        PlexConfig::class => static fn (PlexConnectionStore $connection, SettingsStore $settings, ServerProfile $server): PlexConfig
+            => PlexConfig::resolve($connection, $settings, $server),
         AutoImportConfig::class => static fn (SettingsStore $settings): AutoImportConfig
             => AutoImportConfig::resolve($settings),
         LibraryExclusions::class => static fn (SettingsStore $settings): LibraryExclusions
@@ -121,8 +140,8 @@ function buildContainer(array $overrides = []): Container
         // The directory comes from AppConfig rather than AuthConfig because it
         // is a directory: DATA_DIR and POSTERS_DIR live there, and AuthConfig is
         // about how long a session lasts, not where it is kept.
-        SessionInterface::class => static fn (AuthConfig $auth, AppConfig $app): SessionInterface
-            => new NativeSession($auth->sessionDuration, $app->sessionDir),
+        SessionInterface::class => static fn (AuthConfig $auth, AppConfig $app, ServerProfile $server): SessionInterface
+            => new NativeSession($auth->sessionDuration, $app->sessionDir, $server->dual ? ($server->second ? 's2.' : 's1.') : ''),
         ClientInterface::class => static fn (): ClientInterface => new Client(),
         // The poster fetcher shares this client deliberately. Its guarantee is
         // not a property of the client: it checks the address before every
@@ -222,10 +241,13 @@ function buildContainer(array $overrides = []): Container
             CsrfGuard $csrf,
             SessionAuthenticator $auth,
             PlexConnectionStatus $connection,
+            ServerProfile $server,
         ): Twig {
             $twig = Twig::create(dirname(__DIR__) . '/templates', ['cache' => false]);
             // `site_title` names this install and is user-configurable;
             // `app_name` names the product and is not.
+            $twig->getEnvironment()->addGlobal('server', $server);
+            $twig->getEnvironment()->addGlobal('server_path', $server->prefix);
             $twig->getEnvironment()->addGlobal('site_title', $config->siteTitle);
             $twig->getEnvironment()->addGlobal('app_name', AppConfig::APP_NAME);
             $twig->getEnvironment()->addGlobal('app_version', readVersion());
@@ -346,4 +368,29 @@ function createApp(?Container $container = null): App
     registerRoutes($app);
 
     return $app;
+}
+
+/** Resolve the server per URL so two open tabs never change each other's destination. */
+function handleRequest(ServerRequestInterface $request): ResponseInterface
+{
+    $server = ServerProfile::primary();
+    $path = $request->getUri()->getPath();
+    $prefix = ServerProfile::SECOND_PATH;
+    if ($path === $prefix || str_starts_with($path, $prefix . '/')) {
+        if (!$server->dual) {
+            return new \Slim\Psr7\Response(404);
+        }
+
+        $server = $server->other();
+        $path = substr($path, strlen($prefix));
+        $request = $request->withUri($request->getUri()->withPath($path === '' ? '/' : $path));
+    }
+
+    $response = createApp(buildContainer(server: $server))->handle($request);
+    $location = $response->getHeaderLine('Location');
+    if ($server->second && str_starts_with($location, '/')) {
+        return $response->withHeader('Location', $prefix . $location);
+    }
+
+    return $response;
 }

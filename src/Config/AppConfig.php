@@ -55,12 +55,12 @@ final class AppConfig
     /**
      * Resolve the configuration, taking the site title from the store.
      */
-    public static function resolve(SettingsStore $store): self
+    public static function resolve(SettingsStore $store, ?ServerProfile $server = null): self
     {
         return new self(
             siteTitle: $store->string(SettingKey::SiteTitle),
-            dataDir: self::dataDir(),
-            postersDir: rtrim(Env::str('POSTERS_DIR', '/config/posters'), '/'),
+            dataDir: self::dataDir($server),
+            postersDir: rtrim(Env::str('POSTERS_DIR', '/config/posters'), '/') . ($server->prefix ?? ''),
             sessionDir: rtrim(Env::str('SESSION_DIR', '/config/sessions'), '/'),
             displayErrors: Env::bool('DISPLAY_ERRORS', false),
         );
@@ -74,8 +74,8 @@ final class AppConfig
      * class comment describes, isolated here so that nothing else has to know
      * about it.
      */
-    public static function dataDir(): string
+    public static function dataDir(?ServerProfile $server = null): string
     {
-        return rtrim(Env::str('DATA_DIR', '/config/data'), '/');
+        return rtrim(Env::str('DATA_DIR', '/config/data'), '/') . ($server->prefix ?? '');
     }
 }

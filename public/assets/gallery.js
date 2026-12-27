@@ -7,6 +7,48 @@
 (function () {
     'use strict';
 
+    var serverPath = document.documentElement.dataset.serverPath || '';
+
+    // Links drawn by Twig already include the active server. Script-built
+    // endpoints are relative to that same server, including in the trays.
+    function fetch(path, options) {
+        if (serverPath && path.startsWith('/') && !path.startsWith(serverPath + '/')) {
+            path = serverPath + path;
+        }
+        return window.fetch(path, options);
+    }
+
+    // A successful local action only asks for an offer. The second POST is
+    // possible only after the user has seen the receiving server and title.
+    function offerCopy(category, filename) {
+        if (!document.documentElement.hasAttribute('data-server-path')) { return Promise.resolve(); }
+
+        function request(confirmation) {
+            var body = new FormData();
+            body.append('filename', filename);
+            if (confirmation) { body.append('confirmation', confirmation); }
+            return fetch('/library/' + category + '/copy', {
+                method: 'POST',
+                headers: withCsrf({ Accept: 'application/json' }),
+                credentials: 'same-origin',
+                body: body,
+            }).then(function (response) {
+                if (!response.ok) { throw new Error('Copy failed'); }
+                return response.json();
+            });
+        }
+
+        return request().then(function (offer) {
+            if (offer.status !== 'offer') { return offer; }
+            if (window.confirm(offer.message)) { return request(offer.confirmation); }
+            return null;
+        }).then(function (result) {
+            if (result && result.message) { dispatch('gallery:toast', { text: result.message }); }
+        }).catch(function () {
+            dispatch('gallery:toast', { text: 'Could not confirm the update on the other server.' });
+        });
+    }
+
     // The gallery's dimmed loading state is deliberately NOT tied to the
     // lifetime of its fetch. Most view changes resolve in tens of milliseconds,
     // and dimming for that long reads as a flicker rather than as loading — the
@@ -1212,7 +1254,7 @@
                                     // sent here it is the last thing between
                                     // them and their posters. The server's flash
                                     // confirms it on arrival.
-                                    window.location.href = '/';
+                                    window.location.href = serverPath + '/';
                                     return;
                                 }
                                 if (data.status === 'expired') {
@@ -1405,7 +1447,7 @@
                     this.importLoading = true;
                     this._loadTray('/plex', 'importBody')
                         .then(function (target) {
-                            var form = target.querySelector('form[action="/plex/import"]');
+                            var form = target.querySelector('form[action$="/plex/import"]');
                             if (form) {
                                 self._importForm = form;
                                 form.addEventListener('submit', function (e) { e.preventDefault(); self.runImport(form); });
@@ -1414,7 +1456,7 @@
                         })
                         .catch(function () {
                             self.$refs.importBody.innerHTML =
-                                '<p class="alert" role="alert">Could not load import. Open the <a href="/plex">Import page</a> instead.</p>';
+                                '<p class="alert" role="alert">Could not load import. Open the <a href="' + serverPath + '/plex">Import page</a> instead.</p>';
                         })
                         .finally(function () { self.importLoading = false; });
                 },
@@ -1561,7 +1603,7 @@
                         .then(function () { self.orphansLoaded = true; })
                         .catch(function () {
                             self.$refs.orphansBody.innerHTML =
-                                '<p class="alert" role="alert">Could not load orphans. Open the <a href="/orphans">Orphans page</a> instead.</p>';
+                                '<p class="alert" role="alert">Could not load orphans. Open the <a href="' + serverPath + '/orphans">Orphans page</a> instead.</p>';
                         })
                         .finally(function () { self.orphansLoading = false; });
                 },
@@ -1622,7 +1664,7 @@
                         .then(function (target) { self._bindSettingsForm(target); })
                         .catch(function () {
                             self.$refs.settingsBody.innerHTML =
-                                '<p class="alert" role="alert">Could not load settings. Open the <a href="/settings">Settings page</a> instead.</p>';
+                                '<p class="alert" role="alert">Could not load settings. Open the <a href="' + serverPath + '/settings">Settings page</a> instead.</p>';
                         })
                         .finally(function () { self.settingsLoading = false; });
                 },
@@ -1663,7 +1705,7 @@
                     this._loadTray('/connect', 'connectBody')
                         .catch(function () {
                             self.$refs.connectBody.innerHTML =
-                                '<p class="alert" role="alert">Could not load the Plex connection. Open the <a href="/connect">connection page</a> instead.</p>';
+                                '<p class="alert" role="alert">Could not load the Plex connection. Open the <a href="' + serverPath + '/connect">connection page</a> instead.</p>';
                         })
                         .finally(function () { self.connectLoading = false; });
                 },
@@ -1682,7 +1724,7 @@
                 // handler went with the markup it was bound to.
                 _bindSettingsForm: function (target) {
                     var self = this;
-                    var form = target.querySelector('form[action="/settings"]');
+                    var form = target.querySelector('form[action$="/settings"]');
                     if (!form) { return; }
                     form.addEventListener('submit', function (e) {
                         e.preventDefault();
@@ -1840,7 +1882,7 @@
                 // the user's to think about.
                 openPlexPreview: function (candidate) {
                     if (candidate.held) {
-                        this.openPreview('/plex-poster-image/' + candidate.ref, 'plex', null, candidate.ref);
+                        this.openPreview(serverPath + '/plex-poster-image/' + candidate.ref, 'plex', null, candidate.ref);
                         return;
                     }
                     this.openPreview(candidate.ref, 'url', null);
@@ -2025,6 +2067,9 @@
                             //
                             // Either way the neighbouring categories held for the
                             // swipe have to go, since they may show the old poster.
+                            if (alert && alert.classList.contains('alert--success')) {
+                                offerCopy(category, filename);
+                            }
                             if (posterStored(doc)) {
                                 dispatch(refreshCard(category, filename)
                                     ? 'gallery:posters-changed'
@@ -2214,6 +2259,7 @@
                             var known = d.status === 'changed' || d.status === 'not_sent';
                             row.message = d.message || 'Could not change this poster.';
                             row.status = known ? d.status : 'failed';
+                            if (d.status === 'changed') { return offerCopy(row.category, row.filename); }
                         })
                         .catch(function () {
                             row.message = 'Could not change this poster.';
@@ -2721,6 +2767,9 @@
                     }
                     var doc = new DOMParser().parseFromString(answer, 'text/html');
                     var flash = extractFlash(doc);
+                    if ((refresh === 'none' || refresh === 'card') && doc.querySelector('.alert--success')) {
+                        offerCopy(category, filename);
+                    }
                     // `none` stored nothing, and a `card` mutation that stored
                     // nothing has nothing to re-render either. A `card` mutation
                     // that did store an image rewrites just that card, and falls
@@ -2834,7 +2883,7 @@
                 // destination can name the other sets that poster belongs to.
                 // Meaningless without a set, hence the guard rather than always
                 // sending it.
-                switchCategory('/library/all', {
+                switchCategory(serverPath + '/library/all', {
                     set: setKey,
                     from: setKey ? (relatedEl.getAttribute('data-related-from') || '') : '',
                 });

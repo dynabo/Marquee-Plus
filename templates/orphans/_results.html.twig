@@ -15,7 +15,7 @@
 
     <div class="grid">
         {% for orphan in orphans %}
-            {% set orphan_url = '/posters/' ~ orphan.category ~ '/' ~ orphan.filename|url_encode %}
+            {% set orphan_url = server_path ~ '/posters/' ~ orphan.category ~ '/' ~ orphan.filename|url_encode %}
             <figure class="card" data-category="{{ orphan.category }}" data-filename="{{ orphan.filename }}">
                 <div class="card__frame">
                     <img class="card__image" src="{{ orphan_url }}"
@@ -23,7 +23,7 @@
                     <div class="card__overlay">
                         <div class="card__actions">
                             <a class="btn btn--small" href="{{ orphan_url }}" download>Download</a>
-                            <form class="js-mutate" method="post" action="/orphans/delete"
+                            <form class="js-mutate" method="post" action="{{ server_path }}/orphans/delete"
                                   data-confirm="Permanently delete the orphaned poster “{{ orphan.title }}”? This cannot be undone.">
                                 {{ csrf_field() }}
                                 <input type="hidden" name="category" value="{{ orphan.category }}">

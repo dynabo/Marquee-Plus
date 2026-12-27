@@ -10,7 +10,8 @@
     var REFILL_AT = 5;
     // The bundled placeholder, served for any stream whose poster cannot be
     // resolved. Standing in for a failed poster keeps a tile from going blank.
-    var PLACEHOLDER = '/wall/stream-poster/live';
+    var serverPath = document.documentElement.dataset.serverPath || '';
+    var PLACEHOLDER = serverPath + '/wall/stream-poster/live';
     // How many unloadable posters to skip in one tick before giving up, so a
     // batch that is wholly unreachable cannot spin the rotation.
     var MAX_SKIPS = 5;
@@ -29,11 +30,11 @@
             return Promise.resolve();
         }
         fetching = true;
-        return fetch('/wall/posters', { headers: { Accept: 'application/json' } })
+        return fetch(serverPath + '/wall/posters', { headers: { Accept: 'application/json' } })
             .then(function (res) { return res.ok ? res.json() : { posters: [] }; })
             .then(function (data) {
                 if (data && Array.isArray(data.posters)) {
-                    queue = queue.concat(data.posters);
+                    queue = queue.concat(data.posters.map(function (url) { return serverPath + url; }));
                 }
             })
             .catch(function () { /* transient; try again next cycle */ })
@@ -132,10 +133,11 @@
     }
 
     function pollStreams() {
-        return fetch('/wall/streams', { headers: { Accept: 'application/json' } })
+        return fetch(serverPath + '/wall/streams', { headers: { Accept: 'application/json' } })
             .then(function (res) { return res.ok ? res.json() : { streams: [] }; })
             .then(function (data) {
                 var next = (data && Array.isArray(data.streams)) ? data.streams : [];
+                next.forEach(function (tile) { tile.poster = serverPath + tile.poster; });
                 var changed = signature(next) !== signature(streams);
                 streams = next;
                 if (!changed) {

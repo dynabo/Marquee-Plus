@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Config\ServerProfile;
 use App\Database\PlexItemRecord;
 use App\Database\PlexItemRepository;
 use App\Plex\Export\ExportException;
@@ -58,6 +59,7 @@ final class ChangePosterController
         private readonly SignedImagePath $signedPaths,
         private readonly MatchingSet $matchingSet,
         private readonly PosterStorage $storage,
+        private readonly ServerProfile $server,
     ) {
     }
 
@@ -244,7 +246,7 @@ final class ChangePosterController
         return array_map(
             fn (PlexPosterCandidate $c): array => [
                 'ref' => $this->signedPaths->sign($c->path),
-                'thumb' => '/plex-poster-image/' . $this->signedPaths->sign($c->thumbPath),
+                'thumb' => $this->server->prefix . '/plex-poster-image/' . $this->signedPaths->sign($c->thumbPath),
                 'selected' => $c->selected,
                 // Says which of the two ways this candidate is applied, since
                 // the grid mixes both. Never shown to the user.
@@ -458,7 +460,7 @@ final class ChangePosterController
             // A collection is often named exactly like its first film.
             'type' => PosterCategory::fromSlug($row->item->category)?->badgeLabel(),
             'library' => $nameLibrary ? $row->item->libraryTitle : null,
-            'current' => $this->posterOf($row->item)?->url(),
+            'current' => ($poster = $this->posterOf($row->item)) === null ? null : $this->server->prefix . $poster->url(),
             'url' => $row->poster->url,
             'thumb' => $row->poster->displayUrl(),
             'page' => $row->poster->page,

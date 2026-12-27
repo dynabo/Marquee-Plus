@@ -15,7 +15,7 @@
     {# Only once connected, and only for someone who may use the gallery. While
        the gate is up the link would bounce straight back here. #}
     {% if connection_view and connection.isConnected %}
-        <p><a class="search__clear" href="{{ back_url }}">&larr; Back to gallery</a></p>
+        <p><a class="search__clear" href="{{ server_path }}{{ back_url }}">&larr; Back to gallery</a></p>
     {% endif %}
 
     <h1>{{ connection_view ? 'Plex Connection' : 'Sign in to Marquee' }}</h1>
@@ -34,7 +34,7 @@
         {% if connection.needsServerUrl %}
             <p><strong>Marquee needs your Plex server's address.</strong></p>
             <p class="stats">
-                Set <code>PLEX_SERVER_URL</code> in your compose file and run
+                Set <code>{{ server.urlKey }}</code> in your compose file and run
                 <code>docker compose up -d</code>. Signing in cannot supply an
                 address, so this has to be fixed before Marquee can check who
                 owns your server.
@@ -60,7 +60,7 @@
                     browser. The connection stays, so scheduled auto-imports and the
                     Poster Wall carry on.
                 </p>
-                <form method="post" action="/plex/connection/sign-out">
+                <form method="post" action="{{ server_path }}/plex/connection/sign-out">
                     {{ csrf_field() }}
                     <button type="submit" class="btn btn--danger">Disconnect from Plex</button>
                 </form>
@@ -167,7 +167,7 @@
         <div class="alert alert--warning plex-connection__obsolete" role="status">
             <p><strong>Some settings in your compose file are no longer read.</strong>
                Marquee keeps its configuration for you now — change them in
-               {% if show_navigation %}<a href="/settings">Settings</a>{% else %}Settings after setup{% endif %}.
+               {% if show_navigation %}<a href="{{ server_path }}/settings">Settings</a>{% else %}Settings after setup{% endif %}.
                The values you had set were carried over, so nothing has changed
                about how it behaves.</p>
             <p>These are the ones still in your environment:</p>

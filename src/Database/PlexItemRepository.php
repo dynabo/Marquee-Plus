@@ -68,6 +68,31 @@ final class PlexItemRepository
         ]);
     }
 
+    /** Match across servers without using their unrelated Plex rating keys. */
+    public function counterpart(PlexItemRecord $source): ?PlexItemRecord
+    {
+        $id = $source->tmdbId;
+        if ($source->mediaType === 'season') {
+            if (!$id || $source->seasonNumber === null) {
+                return null;
+            }
+            $matches = $this->findSeasons($id, $source->seasonNumber);
+        } elseif ($id) {
+            $matches = $this->findByTmdbId($source->mediaType, $id);
+        } elseif ($source->mediaType === 'collection' && trim($source->title) !== '') {
+            $matches = $this->select("media_type = 'collection' AND title = :title", [':title' => $source->title]);
+        } elseif ($source->year !== null && trim($source->title) !== '') {
+            $matches = $this->select(
+                'media_type = :type AND title = :title AND year = :year',
+                [':type' => $source->mediaType, ':title' => $source->title, ':year' => $source->year],
+            );
+        } else {
+            return null;
+        }
+
+        return count($matches) === 1 ? $matches[0] : null;
+    }
+
     public function findByFilename(string $category, string $filename): ?PlexItemRecord
     {
         $stmt = $this->database->pdo()->prepare(

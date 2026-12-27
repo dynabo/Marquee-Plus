@@ -52,7 +52,7 @@
         <span class="btn nav-item nav-item--current" aria-current="page" aria-label="{{ label }}"
               data-tooltip="{{ label }}" data-tooltip-collapsed>{{ body }}</span>
     {% else %}
-        <a class="btn nav-item" href="{{ href }}" aria-label="{{ label }}"
+        <a class="btn nav-item" href="{{ server_path }}{{ href }}" aria-label="{{ label }}"
            data-tooltip="{{ label }}" data-tooltip-collapsed
            {%- if external %} target="_blank" rel="noopener"{% endif %}
            {%- if key == 'import' %} data-import{% elseif key == 'orphans' %} data-orphans
@@ -184,7 +184,7 @@
         <span class="conn-status conn-status--current" aria-current="page"
               aria-label="{{ label }}" data-tooltip="{{ label }}">{{ body }}</span>
     {% else %}
-        <a class="conn-status" href="/connect" data-connect
+        <a class="conn-status" href="{{ server_path }}/connect" data-connect
            aria-label="{{ label }}" data-tooltip="{{ label }}">{{ body }}</a>
     {% endif %}
 {% endmacro %}

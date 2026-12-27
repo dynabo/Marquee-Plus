@@ -145,6 +145,11 @@ final class ChangePosterService
         }
     }
 
+    public function changeFromBytes(PosterCategory $category, string $filename, string $bytes): bool
+    {
+        return $this->replaceAndPush($category, $filename, $this->bytesToTempFile($bytes));
+    }
+
     private function replaceAndPush(PosterCategory $category, string $filename, string $temp): bool
     {
         try {

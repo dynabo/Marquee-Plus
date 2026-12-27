@@ -1,0 +1,5 @@
+## 1. Implementation
+- [x] 1.1 Isolate configuration, sessions, routing and scheduled imports.
+- [x] 1.2 Add the selector and keep gallery actions on their own server.
+- [x] 1.3 Match linked items and require explicit confirmation before copying.
+- [x] 1.4 Test isolation and copying and document the configuration.
