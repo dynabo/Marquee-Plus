@@ -45,8 +45,8 @@ jobs:
       - name: Read the published image's PHP version
         id: image
         run: |
-          docker pull -q ghcr.io/dynabo/marquee-without-auth:latest
-          version=$(docker run --rm --entrypoint php ghcr.io/dynabo/marquee-without-auth:latest -r 'echo PHP_VERSION;')
+          docker pull -q ghcr.io/dynabo/marquee-plus:latest
+          version=$(docker run --rm --entrypoint php ghcr.io/dynabo/marquee-plus:latest -r 'echo PHP_VERSION;')
           echo "Published image runs PHP ${version}"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
 

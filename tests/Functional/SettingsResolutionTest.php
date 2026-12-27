@@ -164,7 +164,7 @@ final class SettingsResolutionTest extends AppTestCase
     {
         $this->makeApp([
             'DATA_DIR' => $this->dataDir,
-            'PLEX_SERVER_URL' => 'http://plex.local:32400',
+            'PLEX_SERVER_URL_1' => 'http://plex.local:32400',
         ]);
 
         /** @var PlexConfig $plex */
@@ -188,12 +188,12 @@ final class SettingsResolutionTest extends AppTestCase
     {
         $this->makeApp([
             'DATA_DIR' => $this->dataDir,
-            'PLEX_SERVER_URL' => 'http://old.local:32400',
+            'PLEX_SERVER_URL_1' => 'http://old.local:32400',
         ]);
 
         // Not superseded — this variable is live. The helper is used for the
         // cleanup it registers, so the value cannot leak into a later test.
-        $this->supersede(['PLEX_SERVER_URL' => 'http://new.local:32400']);
+        $this->supersede(['PLEX_SERVER_URL_1' => 'http://new.local:32400']);
 
         /** @var PlexConfig $plex */
         $plex = buildContainer()->get(PlexConfig::class);

@@ -200,18 +200,28 @@
            forward through its contents in order. Negative, so it takes focus
            programmatically without joining the tab order itself. #}
         <div class="modal__panel" :class="(change.tab === 'find' || change.tab === 'plex') ? 'modal__panel--wide' : ''"
-             role="dialog" aria-modal="true" aria-label="Change poster" tabindex="-1">
+             role="dialog" aria-modal="true" :aria-label="change.mode === 'background' ? 'Change background' : change.mode === 'series' ? 'Series sets' : 'Change poster'" tabindex="-1">
             {# Grab handle: hidden on desktop, the drag-to-dismiss target on a
                phone. A real element rather than a pseudo-element so touch can
                actually target it — see _overlays.html.twig. #}
             <div class="sheet__grip"><span class="sheet__handle"></span></div>
             <div class="modal__head">
-                <h2>Change poster</h2>
+                <h2 x-text="change.mode === 'background' ? 'Change background' : change.mode === 'series' ? 'Series sets' : 'Change poster'">Change poster</h2>
                 <button type="button" class="modal__close" @click="change.open = false" aria-label="Close">&times;</button>
             </div>
             <div class="modal__body">
                 <p class="stats" x-text="change.title"></p>
-                <div class="modal__tabs">
+                <div class="artwork-modes" role="group" aria-label="Artwork to change"
+                     x-show="change.linked && ['movies', 'tv-shows', 'tv-seasons'].includes(change.category)">
+                    <button type="button" class="btn btn--small" :aria-pressed="change.mode === 'poster'"
+                            @click="artworkMode('poster')">Single poster</button>
+                    <button type="button" class="btn btn--small" :aria-pressed="change.mode === 'series'"
+                            x-show="change.category !== 'movies'" @click="artworkMode('series')">Series sets</button>
+                    <button type="button" class="btn btn--small" :aria-pressed="change.mode === 'background'"
+                            @click="artworkMode('background')">Background</button>
+                </div>
+                <p class="stats" x-show="change.mode === 'background'">Use a landscape image (16:9 recommended). Only the selected item on the current Plex server will change.</p>
+                <div class="modal__tabs" x-show="change.mode !== 'series'">
                     <button type="button" :class="change.tab === 'upload' ? 'is-active' : ''" @click="change.tab = 'upload'">Upload</button>
                     <button type="button" :class="change.tab === 'url' ? 'is-active' : ''" @click="change.tab = 'url'">From URL</button>
                     {# Shown for every poster, and openable for every poster, so the strip
@@ -232,9 +242,9 @@
                        poster is a call to Plex — not a change of tab. loadPlexPosters()
                        repeats the check at the point the request is made; see the note
                        there for why both. #}
-                    <button type="button" :class="change.tab === 'plex' ? 'is-active' : ''"
+                    <button type="button" x-show="change.mode === 'poster'" :class="change.tab === 'plex' ? 'is-active' : ''"
                             @click="change.tab = 'plex'; if (change.linked && !plexPosters.uploaded.length && !plexPosters.available.length && !plexPosters.loading) loadPlexPosters()">Plex Posters</button>
-                    <button type="button" :class="change.tab === 'find' ? 'is-active' : ''"
+                    <button type="button" x-show="change.mode === 'poster'" :class="change.tab === 'find' ? 'is-active' : ''"
                             @click="change.tab = 'find'; if (!finder.sections.length && !finder.loading) findPosters()">Find Posters</button>
                 </div>
 
@@ -247,13 +257,13 @@
                 <form class="form" x-show="change.tab === 'upload'" @submit.prevent="openUploadPreview()">
                     <label for="change-file">Image file (JPG, PNG, or WebP)</label>
                     <input id="change-file" x-ref="changeFile" type="file" name="poster" accept="image/jpeg,image/png,image/webp" required>
-                    <button type="submit" class="btn btn--accent">Upload poster</button>
+                    <button type="submit" class="btn btn--accent" x-text="change.mode === 'background' ? 'Preview background' : 'Upload poster'">Upload poster</button>
                 </form>
 
                 <form class="form" x-show="change.tab === 'url'" @submit.prevent="openUrlPreview()">
                     <label for="change-url">Image URL</label>
                     <input id="change-url" x-ref="changeUrl" type="url" name="url" placeholder="https://…" required>
-                    <button type="submit" class="btn btn--accent">Fetch poster</button>
+                    <button type="submit" class="btn btn--accent" x-text="change.mode === 'background' ? 'Preview background' : 'Fetch poster'">Fetch poster</button>
                 </form>
 
                 {# What the Plex server already holds for this item. Two groups, uploads
@@ -293,7 +303,9 @@
                     <p class="stats" x-show="finder.loading">Finding posters…</p>
                     <p class="alert" x-show="finder.error && !finder.loading" x-text="finder.error"></p>
                     <p class="alert" x-show="finder.notice && !finder.loading" x-text="finder.notice"></p>
-                    <p class="stats" x-show="!finder.loading && !finder.error && finder.sections.length">
+                    <p class="stats" x-show="change.mode === 'series' && !finder.loading && !finder.error"
+                       x-text="finder.sections.length ? 'Choose a set to compare the series poster and each available season.' : 'No series sets found. Try Find Posters under Single poster.'"></p>
+                    <p class="stats" x-show="change.mode !== 'series' && !finder.loading && !finder.error && finder.sections.length">
                         Tap a poster to preview it.
                     </p>
                     {# One section per service that supplied a candidate, in the order
@@ -337,8 +349,8 @@
                                                    Without it Tab finds only the link beside it. #}
                                                 <button type="button" class="find-item__open"
                                                         @click="openPreview(poster.url, 'find', null, '', poster.page, section.label, poster.creator, poster.set)"
-                                                        :aria-label="'Preview poster ' + (index + 1) + ' from ' + section.label"
-                                                        data-tooltip="Click to preview">
+                                                        :aria-label="(change.mode === 'series' ? 'Review set ' : 'Preview poster ') + (index + 1) + ' from ' + section.label"
+                                                        :data-tooltip="change.mode === 'series' ? 'Review set' : 'Click to preview'">
                                                     <img class="find-item__img" :src="full ? poster.url : poster.thumb" alt="" loading="lazy"
                                                          :class="loaded ? 'is-loaded' : ''"
                                                          @load="loaded = true"
@@ -386,6 +398,8 @@
                                                    :aria-label="'Open this poster\'s page on ' + section.label"
                                                    :data-tooltip="'View on ' + section.label">↗</a>
                                             </div>
+                                            <button type="button" class="btn btn--small" x-show="poster.set && poster.set.type === 'show'"
+                                                    @click="openMatching(poster)" x-text="change.mode === 'series' && poster.creator ? poster.creator : 'Review set'"></button>
                                         </figure>
                                     </template>
                                 </div>
@@ -414,7 +428,7 @@
        aria-disabled controls in the bar below were unreachable by keyboard: the
        manager had no way to know there was a dialog here to move focus into. #}
     <div class="viewer viewer--preview" x-show="preview.open" x-cloak
-         role="dialog" aria-modal="true" aria-label="Preview poster" tabindex="-1"
+         role="dialog" aria-modal="true" :aria-label="change.mode === 'background' ? 'Preview background' : 'Preview poster'" tabindex="-1"
          @click.self="closePreview()"
          @keydown.escape.window="if (!matching.open) closePreview()" style="display:none">
         {# The stage now covers the space beside the image, so it has to close the
@@ -463,7 +477,8 @@
                    x-text="preview.service ? 'View on ' + preview.service : 'View source page'"></a>
             </div>
             <div class="viewer__actions" x-show="!preview.confirming" :class="preview.set ? 'viewer__actions--three' : ''">
-                <button type="button" class="btn btn--accent" @click="preview.confirming = true">Use this poster</button>
+                <button type="button" class="btn btn--accent" @click="preview.confirming = true"
+                        x-text="change.mode === 'background' ? 'Use this background' : 'Use this poster'">Use this poster</button>
                 {# Offered whenever the poster arrived with a set, and for no other
                    reason. The server leaves out a set not worth opening; which
                    service sent it is not known here and is not the question. #}
@@ -487,9 +502,11 @@
                with nothing behind it, so it tests the flag here — without that it would
                dismiss the confirm bar out from under a change already in flight. #}
             <div class="viewer__actions" x-show="preview.confirming" x-cloak>
-                <span class="viewer__ask">Change the poster to this one?</span>
+                <template x-if="change.mode !== 'background'"><span class="viewer__ask">Change the poster to this one?</span></template>
+                <span class="viewer__ask" x-show="change.mode === 'background'">Change this background in Plex?</span>
                 <button type="button" class="btn btn--accent" @click="applyPreview()"
-                        :aria-disabled="preview.applying ? 'true' : 'false'">Change poster</button>
+                        :aria-disabled="preview.applying ? 'true' : 'false'"
+                        x-text="change.mode === 'background' ? 'Change background' : 'Change poster'">Change poster</button>
                 <button type="button" class="btn" @click="if (!preview.applying) preview.confirming = false"
                         :aria-disabled="preview.applying ? 'true' : 'false'">Cancel</button>
             </div>
@@ -504,8 +521,8 @@
         <div class="overlay" x-show="preview.applying" x-cloak style="display:none">
             <div class="overlay__box">
                 <div class="spinner"></div>
-                <p><strong>Changing poster&hellip;</strong></p>
-                <p class="stats">Fetching the poster and sending it to Plex. Please keep this page open.</p>
+                <p><strong x-text="change.mode === 'background' ? 'Changing background…' : 'Changing poster…'">Changing poster&hellip;</strong></p>
+                <p class="stats" x-text="change.mode === 'background' ? 'Sending the background to Plex. Please keep this page open.' : 'Fetching the poster and sending it to Plex. Please keep this page open.'"></p>
             </div>
         </div>
     </div>
@@ -555,6 +572,14 @@
                 <p class="stats" x-show="matching.rows.length && !matching.running && !matching.done">
                     Untick any poster you want to keep as it is.
                 </p>
+                {% if server.dual %}
+                    {% set destination = badges[1 - active_index].alongside(badges[active_index]) %}
+                    <label class="matching__item" x-show="matching.series && matching.rows.length && !matching.running && !matching.done">
+                        <input type="checkbox" class="matching__check" value="{{ destination }}"
+                               :checked="!!matching.destination" @change="matching.destination = $el.checked ? $el.value : ''">
+                        Also apply selected posters to unique matches on {{ destination }}
+                    </label>
+                {% endif %}
                 <ul class="matching__rows" x-show="matching.rows.length">
                     <template x-for="(row, index) in matching.rows" :key="row.category + '/' + row.filename">
                         <li class="matching__row" x-data="{ full: false }">
@@ -587,6 +612,7 @@
                                     <span class="matching__kind" x-text="matchingKind(row)"></span>
                                     <span class="matching__status" x-show="row.status"
                                           :data-status="row.status" x-text="matchingStatus(row)"></span>
+                                    <span class="matching__status" x-show="row.copyMessage" x-text="row.copyMessage"></span>
                                 </label>
                             </div>
                             {# A poster whose licence compels a link needs it wherever the

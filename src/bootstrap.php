@@ -26,6 +26,7 @@ use App\Plex\Connection\PlexPinClient;
 use App\Plex\Connection\ServerBadge;
 use App\Plex\HttpPlexClient;
 use App\Plex\Import\ImportService;
+use App\Plex\PlexBackgroundWriter;
 use App\Plex\PlexClient;
 use App\Plex\PlexPosterWriter;
 use App\Plex\SignedImagePath;
@@ -172,6 +173,7 @@ function buildContainer(array $overrides = [], ?ServerProfile $server = null): C
             LibraryExclusions $exclusions,
         ): HttpPlexClient => new HttpPlexClient($http, $plex, $exclusions),
         PlexClient::class => \DI\get(HttpPlexClient::class),
+        PlexBackgroundWriter::class => \DI\get(HttpPlexClient::class),
         PlexPosterWriter::class => \DI\get(HttpPlexClient::class),
         // Named explicitly because autowiring skips optional constructor
         // parameters: left to it, the import ran with no logger (so its warnings

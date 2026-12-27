@@ -73,7 +73,7 @@ services:
       PUID: "1000"
       PGID: "1000"
       TZ: "Etc/UTC"
-      PLEX_SERVER_URL: "http://192.168.1.10:32400"
+      PLEX_SERVER_URL_1: "http://192.168.1.10:32400"
       # No credentials and no token: signing in to Plex is how you open
       # Marquee. Worth exercising that sign-in on :dev before every release —
       # it is the one path tests mock.
@@ -173,7 +173,7 @@ The first four are read straight from the environment on every start. The last
 two are development overrides and, like `DISPLAY_ERRORS`, are kept out of the
 README on purpose.
 
-`PLEX_SERVER_URL` also stays in the environment, but for a different reason
+`PLEX_SERVER_URL_1` also stays in the environment, but for a different reason
 entirely — it is a security control rather than a structural exception. See
 [the README](../README.md#connecting-to-plex).
 

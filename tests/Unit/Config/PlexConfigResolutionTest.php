@@ -18,13 +18,13 @@ final class PlexConfigResolutionTest extends TestCase
     protected function setUp(): void
     {
         $this->dir = sys_get_temp_dir() . '/marquee-resolve-' . bin2hex(random_bytes(6));
-        putenv('PLEX_SERVER_URL=http://plex:32400');
+        putenv('PLEX_SERVER_URL_1=http://plex:32400');
         putenv('PLEX_TOKEN=');
     }
 
     protected function tearDown(): void
     {
-        putenv('PLEX_SERVER_URL=');
+        putenv('PLEX_SERVER_URL_1=');
         putenv('PLEX_TOKEN=');
 
         if (!is_dir($this->dir)) {
@@ -83,7 +83,7 @@ final class PlexConfigResolutionTest extends TestCase
 
     public function testAStoredTokenIsNotEnoughWithoutAServerAddress(): void
     {
-        putenv('PLEX_SERVER_URL=');
+        putenv('PLEX_SERVER_URL_1=');
         $store = new PlexConnectionStore($this->dir);
         $store->storeToken('from-sign-in');
 
@@ -117,7 +117,7 @@ final class PlexConfigResolutionTest extends TestCase
             'http://my server:32400',
             'http://[::1',
         ] as $url) {
-            putenv('PLEX_SERVER_URL=' . $url);
+            putenv('PLEX_SERVER_URL_1=' . $url);
             $store = new PlexConnectionStore($this->dir);
             $store->storeToken('a-token');
 
@@ -134,7 +134,7 @@ final class PlexConfigResolutionTest extends TestCase
      */
     public function testSurroundingWhitespaceIsTrimmed(): void
     {
-        putenv('PLEX_SERVER_URL=  http://plex:32400/  ');
+        putenv('PLEX_SERVER_URL_1=  http://plex:32400/  ');
         $store = new PlexConnectionStore($this->dir);
         $store->storeToken('a-token');
 
@@ -152,7 +152,7 @@ final class PlexConfigResolutionTest extends TestCase
             'http://[::1]:32400' => 'http://[::1]:32400',
             'https://plex.example.com' => 'https://plex.example.com',
         ] as $raw => $expected) {
-            putenv('PLEX_SERVER_URL=' . $raw);
+            putenv('PLEX_SERVER_URL_1=' . $raw);
             $store = new PlexConnectionStore($this->dir);
             $store->storeToken('a-token');
 

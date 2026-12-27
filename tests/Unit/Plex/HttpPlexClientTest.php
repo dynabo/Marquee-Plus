@@ -577,6 +577,24 @@ final class HttpPlexClientTest extends TestCase
         return new HttpPlexClient($guzzle, new PlexConfig('http://plex:32400', 'token', 10, 60), new LibraryExclusions([]));
     }
 
+    public function testBackgroundUsesArtAndLeavesThePosterLockAlone(): void
+    {
+        $mock = new MockHandler([new Response(200), new Response(200)]);
+        $client = $this->recordingClient($mock);
+        $client->uploadBackground('21', 'LANDSCAPE');
+        $upload = $this->lastRequest($mock);
+        self::assertSame('POST', $upload->getMethod());
+        self::assertSame('/library/metadata/21/arts', $upload->getUri()->getPath());
+        self::assertSame('LANDSCAPE', (string) $upload->getBody());
+
+        $client->lockBackground('21');
+        $lock = $this->lastRequest($mock);
+        self::assertSame('PUT', $lock->getMethod());
+        self::assertSame('/library/metadata/21', $lock->getUri()->getPath());
+        self::assertStringContainsString('art.locked=1', $lock->getUri()->getQuery());
+        self::assertStringNotContainsString('thumb', $lock->getUri()->getQuery());
+    }
+
     public function testUploadPosterPostsImageBytes(): void
     {
         $mock = new MockHandler([new Response(200), new Response(200), new Response(200)]);

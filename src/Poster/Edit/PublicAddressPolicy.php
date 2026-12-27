@@ -19,7 +19,7 @@ use Closure;
  * reports back through ordinary error messages.
  *
  * **This applies only to an address a user supplied.** It must never be applied
- * to the Plex client: `PLEX_SERVER_URL` is normally a private address, and
+ * to the Plex client: `PLEX_SERVER_URL_1` is normally a private address, and
  * reaching it is the product working. See {@see PosterUrlFetcher} for the one
  * caller, and `ChangePosterService`'s constructor for the wiring that keeps the
  * two clients apart.

@@ -99,7 +99,7 @@ the variable is absent, empty, or unset at seeding time.
 | `PLEX_REQUEST_TIMEOUT` | Plex request timeout, in seconds | `60` |
 | `PLEX_REMOVE_OVERLAY_LABEL` | Remove Kometa's `Overlay` label when sending a poster, so Kometa redraws it | `false` |
 
-`PLEX_SERVER_URL` is **not** in this table. It is not a setting and is not
+`PLEX_SERVER_URL_1` is **not** in this table. It is not a setting and is not
 seeded — see [the README](../README.md#connecting-to-plex).
 
 ### Auto-import
@@ -151,7 +151,7 @@ whenever the install already exists.
 A few variables stay on the environment permanently. They are not seeded, are
 never reported as superseded, and are not in the table above.
 
-The ones an ordinary install may need, `PUID`, `PGID`, `TZ`, `PLEX_SERVER_URL`,
+The ones an ordinary install may need, `PUID`, `PGID`, `TZ`, `PLEX_SERVER_URL_1`,
 `PLEX_LOGIN_REQUIRED`, and `SESSION_DIR`, are documented in
 [the README](../README.md#configuration).
 
@@ -170,7 +170,7 @@ auto-import every 6 hours for Movies and TV Shows, two libraries hidden:
 ```yaml
 services:
   marquee:
-    image: ghcr.io/dynabo/marquee-without-auth:latest
+    image: ghcr.io/dynabo/marquee-plus:latest
     container_name: marquee
     ports:
       - "1818:80"
@@ -179,7 +179,7 @@ services:
       PGID: "1000"
       TZ: "America/New_York"
 
-      PLEX_SERVER_URL: "http://192.168.1.10:32400"
+      PLEX_SERVER_URL_1: "http://192.168.1.10:32400"
 
       # Seeded on the first start only. Delete these once it is running.
       IMAGES_PER_PAGE: "48"
@@ -195,5 +195,5 @@ services:
 ```
 
 Sign in to Plex, confirm it came up the way you wanted, then delete everything
-below the `PLEX_SERVER_URL` line and run `docker compose up -d`. The Settings
+below the `PLEX_SERVER_URL_1` line and run `docker compose up -d`. The Settings
 screen will have been listing those variables as relocated in the meantime.

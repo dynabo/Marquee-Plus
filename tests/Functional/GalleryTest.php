@@ -1995,7 +1995,7 @@ final class GalleryTest extends AppTestCase
     {
         return [
             'Plex configured' => [[], true],
-            'Plex not configured' => [['PLEX_SERVER_URL' => ''], false],
+            'Plex not configured' => [['PLEX_SERVER_URL_1' => ''], false],
         ];
     }
 }

@@ -61,7 +61,7 @@ abstract class AppTestCase extends TestCase
             // Reset Plex vars each time so one test's config cannot leak into another.
             // PLEX_TOKEN is cleared rather than set: it is no longer a credential,
             // and leaving it set would raise the "no longer used" notice everywhere.
-            'PLEX_SERVER_URL' => '',
+            'PLEX_SERVER_URL_1' => '',
             'PLEX_SERVER_URL_2' => '',
             'PLEX_TOKEN' => '',
             'PLEX_REMOVE_OVERLAY_LABEL' => 'false',
@@ -154,7 +154,7 @@ abstract class AppTestCase extends TestCase
     {
         $this->connectNext = true;
 
-        return $this->makeApp(array_merge(['PLEX_SERVER_URL' => 'http://plex:32400'], $env), $overrides);
+        return $this->makeApp(array_merge(['PLEX_SERVER_URL_1' => 'http://plex:32400'], $env), $overrides);
     }
 
     /**

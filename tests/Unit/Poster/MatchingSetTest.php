@@ -143,6 +143,25 @@ final class MatchingSetTest extends TestCase
         self::assertFalse($review->spansLibraries());
     }
 
+    public function testLinkedSeasonsWithoutTmdbIdsUseOnlyTheirOwnShowsCover(): void
+    {
+        $start = $this->have(PlexMediaType::Show, 'show', 'Example', null, sets: ['show']);
+        $this->have(PlexMediaType::Season, 's0', 'Specials', null, 0, ['show']);
+        $this->have(PlexMediaType::Season, 'other', 'Specials', null, 0, ['another']);
+        $this->have(PlexMediaType::Season, 's1', 'Season 1', null, 1, ['show']);
+
+        $review = $this->review(
+            $start,
+            'cover',
+            [],
+            $this->entry(PlexMediaType::Show, 'cover', '42'),
+            $this->entry(PlexMediaType::Season, 'specials', '42', 0),
+        );
+
+        self::assertSame(['show' => 'cover', 's0' => 'specials'], $this->given($review));
+        self::assertSame(['s1'], $this->notCovered($review));
+    }
+
     public function testEveryCopyOfAFilmIsOfferedAndSelected(): void
     {
         $start = $this->have(PlexMediaType::Movie, 'hd', 'The Matrix', '603', library: 'HD');

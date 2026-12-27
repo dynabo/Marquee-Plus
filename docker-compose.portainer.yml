@@ -2,7 +2,7 @@
 # Set MARQUEE_CONFIG_DIR to the existing absolute host path mapped to /config.
 services:
   posteria:
-    image: ghcr.io/dynabo/marquee-without-auth:latest
+    image: ghcr.io/dynabo/marquee-plus:latest
     container_name: posteria
     ports:
       - "1818:80"
@@ -13,7 +13,7 @@ services:
       SITE_TITLE: "${SITE_TITLE:-Posteria}"
       PLEX_LOGIN_REQUIRED: "${PLEX_LOGIN_REQUIRED:-TRUE}"
       PLEX_SERVER_NAME: "${PLEX_SERVER_NAME:-Server 1}"
-      PLEX_SERVER_URL: "${PLEX_SERVER_URL:?Set your current Plex URL}"
+      PLEX_SERVER_URL_1: "${PLEX_SERVER_URL_1:?Set your current Plex URL}"
       PLEX_SERVER_NAME_2: "${PLEX_SERVER_NAME_2:-Server 2}"
       PLEX_SERVER_URL_2: "${PLEX_SERVER_URL_2:-}"
       MARQUEE_REQUIRE_EXISTING_DATA: "${MARQUEE_REQUIRE_EXISTING_DATA:-TRUE}"

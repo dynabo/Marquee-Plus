@@ -673,8 +673,8 @@ final class ApplicationShellTest extends AppTestCase
     public function testSignInScreenRendersNoSecondaryNavigation(): void
     {
         // With an address configured, so the screen offers the sign-in action
-        // rather than the "set PLEX_SERVER_URL" branch.
-        $response = $this->get($this->makeApp(['PLEX_SERVER_URL' => 'http://plex:32400']), '/login');
+        // rather than the "set PLEX_SERVER_URL_1" branch.
+        $response = $this->get($this->makeApp(['PLEX_SERVER_URL_1' => 'http://plex:32400']), '/login');
         $body = (string) $response->getBody();
 
         // The screen itself, not a 404 that would satisfy every assertion below.
@@ -791,7 +791,7 @@ final class ApplicationShellTest extends AppTestCase
      */
     public function testADisconnectedInstallSaysSoInTheStatus(): void
     {
-        $app = $this->makeApp(['PLEX_SERVER_URL' => 'http://plex:32400']);
+        $app = $this->makeApp(['PLEX_SERVER_URL_1' => 'http://plex:32400']);
         $this->signIn($app);
 
         // The gate sends a signed-in but disconnected visitor here, and the

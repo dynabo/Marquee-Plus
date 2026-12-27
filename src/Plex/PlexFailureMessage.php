@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Plex;
 
+use App\Config\ServerProfile;
 use Throwable;
 
 /**
@@ -17,6 +18,10 @@ use Throwable;
  */
 final class PlexFailureMessage
 {
+    public function __construct(private readonly ?ServerProfile $server = null)
+    {
+    }
+
     /**
      * The full message for a failure, including its remedy where one helps.
      *
@@ -39,7 +44,7 @@ final class PlexFailureMessage
         return match ($reason) {
             PlexFailure::NotConfigured => 'Sign in to Plex to continue.',
             PlexFailure::AuthRejected => 'Your Plex sign-in was rejected — sign in to Plex again.',
-            PlexFailure::ConnectionFailed => 'Check PLEX_SERVER_URL and that the Plex server is running.',
+            PlexFailure::ConnectionFailed => 'Check ' . ($this->server->urlKey ?? 'PLEX_SERVER_URL_1') . ' and that the Plex server is running.',
             // These two describe a situation rather than a misconfiguration:
             // the item is gone, or the server said something unusable. Neither
             // has an action to do with the connection.

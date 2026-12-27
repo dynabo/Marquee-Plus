@@ -39,7 +39,7 @@ final class SupersededEnvironmentTest extends TestCase
             putenv($key->variable());
         }
         // Not a key any more, so the loop above no longer reaches it.
-        putenv('PLEX_SERVER_URL');
+        putenv('PLEX_SERVER_URL_1');
     }
 
     public function testNothingSetMeansNothingToReport(): void
@@ -150,7 +150,7 @@ final class SupersededEnvironmentTest extends TestCase
     }
 
     /**
-     * `PLEX_SERVER_URL` briefly was a stored setting and is not one any more, so
+     * `PLEX_SERVER_URL_1` briefly was a stored setting and is not one any more, so
      * it is the variable most likely to be reported by mistake.
      *
      * Reporting it would be worse than untidy: it would tell the user their
@@ -160,11 +160,11 @@ final class SupersededEnvironmentTest extends TestCase
      */
     public function testTheServerAddressIsNotReportedAsSuperseded(): void
     {
-        putenv('PLEX_SERVER_URL=http://plex.local:32400');
+        putenv('PLEX_SERVER_URL_1=http://plex.local:32400');
 
         $report = new SupersededEnvironment();
 
-        self::assertFalse($report->has('PLEX_SERVER_URL'));
+        self::assertFalse($report->has('PLEX_SERVER_URL_1'));
         self::assertFalse($report->hasAny());
     }
 }

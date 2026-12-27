@@ -1,6 +1,6 @@
 services:
   marquee:
-    image: ghcr.io/dynabo/marquee-without-auth:latest
+    image: ghcr.io/dynabo/marquee-plus:latest
     container_name: marquee
     ports:
       - "1818:80"
@@ -8,7 +8,7 @@ services:
       PUID: "${PUID:-1000}"
       PGID: "${PGID:-1000}"
       TZ: "${TZ:-Etc/UTC}"
-      PLEX_SERVER_URL: "${PLEX_SERVER_URL:-}"
+      PLEX_SERVER_URL_1: "${PLEX_SERVER_URL_1:-}"
       PLEX_SERVER_NAME: "${PLEX_SERVER_NAME:-Server 1}"
       PLEX_SERVER_URL_2: "${PLEX_SERVER_URL_2:-}"
       PLEX_SERVER_NAME_2: "${PLEX_SERVER_NAME_2:-Server 2}"

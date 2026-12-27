@@ -39,7 +39,7 @@ final class ConfigurationSurfaceTest extends TestCase
      * the connection cannot work without and the one that is a path rather than
      * a preference.
      */
-    private const DOCUMENTED_FOR_USERS = ['PLEX_SERVER_URL', 'SESSION_DIR'];
+    private const DOCUMENTED_FOR_USERS = ['PLEX_SERVER_URL_1', 'SESSION_DIR'];
 
     /**
      * Read by `AppConfig`, deliberately not offered. The `/config` layout is

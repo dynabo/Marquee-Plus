@@ -59,7 +59,7 @@ to authenticate to Plex — the system MAY read it only to tell the user it is n
 longer used. Resolution SHALL still happen once at bootstrap into the same
 immutable configuration object.
 
-The Plex server address SHALL be resolved from `PLEX_SERVER_URL` in the
+The Plex server address SHALL be resolved from `PLEX_SERVER_URL_1` in the
 environment at every bootstrap, and SHALL NOT be read from the settings store.
 Signing in supplies a credential, never an address, and the two SHALL remain
 separately sourced: a credential is obtained by an authorization the user
@@ -107,12 +107,12 @@ An address that cannot be parsed SHALL be exposed as no address at all, so that
 - **THEN** the system reports Plex as not connected
 
 #### Scenario: The server address comes from the environment
-- **WHEN** `PLEX_SERVER_URL` is set in the environment
+- **WHEN** `PLEX_SERVER_URL_1` is set in the environment
 - **THEN** Plex requests are made against that address
 - **AND** no attempt is made to resolve the address from the settings store
 
 #### Scenario: An unusable server address is treated as absent
-- **WHEN** `PLEX_SERVER_URL` is set to a value that cannot be parsed as a URL
+- **WHEN** `PLEX_SERVER_URL_1` is set to a value that cannot be parsed as a URL
 - **THEN** the configuration exposes no server address
 - **AND** the system reports Plex as not configured rather than raising an error
 
@@ -1186,7 +1186,7 @@ about the account has been learned, so nothing about the account may be claimed.
 #### Scenario: A mistyped address explains itself on the login screen
 - **WHEN** a first sign-in is attempted on an install whose configured server
   address cannot be reached
-- **THEN** the screen the visitor is on names `PLEX_SERVER_URL` as what to check
+- **THEN** the screen the visitor is on names `PLEX_SERVER_URL_1` as what to check
 
 #### Scenario: A server that refuses the token is an ownership answer
 - **WHEN** the configured server answers the ownership request by rejecting the

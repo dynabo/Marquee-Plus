@@ -544,7 +544,7 @@ Same flow, but be aware deleting a movie in Plex removes its media files:
   (search for it). Emptying the Plex library's trash may be required if Plex
   keeps deleted items until trash is emptied.
 - **"Marquee must be connected to Plex to detect orphans."** → set
-  `PLEX_SERVER_URL`, recreate the container, and sign in to Plex on the
+  `PLEX_SERVER_URL_1`, recreate the container, and sign in to Plex on the
   **Plex Connection** page.
 
 ---

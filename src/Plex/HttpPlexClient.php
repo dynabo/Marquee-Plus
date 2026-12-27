@@ -16,7 +16,7 @@ use SimpleXMLElement;
 /**
  * Talks to a Plex Media Server over its XML HTTP API.
  */
-final class HttpPlexClient implements PlexClient, PlexPosterWriter
+final class HttpPlexClient implements PlexClient, PlexPosterWriter, PlexBackgroundWriter
 {
     public function __construct(
         private readonly ClientInterface $http,
@@ -389,6 +389,16 @@ final class HttpPlexClient implements PlexClient, PlexPosterWriter
             'track' => new PlexSession(PlexSessionType::Music, (string) $node['title'], $user, $live),
             default => new PlexSession(PlexSessionType::Other, (string) $node['title'], $user, $live),
         };
+    }
+
+    public function uploadBackground(string $ratingKey, string $imageBytes): void
+    {
+        $this->write('POST', sprintf('/library/metadata/%s/arts', rawurlencode($ratingKey)), ['body' => $imageBytes]);
+    }
+
+    public function lockBackground(string $ratingKey): void
+    {
+        $this->write('PUT', sprintf('/library/metadata/%s?art.locked=1', rawurlencode($ratingKey)));
     }
 
     public function uploadPoster(string $ratingKey, string $imageBytes): void

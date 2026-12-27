@@ -29,7 +29,7 @@ final class SettingsSeederTest extends TestCase
         'IMAGES_PER_PAGE',
         'AUTO_IMPORT_ENABLED',
         'EXCLUDED_LIBRARIES',
-        'PLEX_SERVER_URL',
+        'PLEX_SERVER_URL_1',
         'IGNORE_ARTICLES_IN_SORT',
         'AUTO_IMPORT_LOCK',
     ];

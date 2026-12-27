@@ -91,7 +91,7 @@ final class PosterFetchWiringTest extends TestCase
     /**
      * The Plex server is exempt, and must stay exempt.
      *
-     * `PLEX_SERVER_URL` is documented as a private address — `192.168.1.10` in
+     * `PLEX_SERVER_URL_1` is documented as a private address — `192.168.1.10` in
      * the README's own example. If the policy were ever applied to the Plex
      * client, this is the install that would stop working.
      */

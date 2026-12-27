@@ -79,14 +79,22 @@ final class PosterSearchResult
      *
      * @return list<PosterSection>
      */
-    public function sections(): array
+    public function sections(bool $seriesOnly = false): array
     {
         /** @var array<string, list<PosterCandidate>> $buckets */
         $buckets = [];
         /** @var list<PosterCandidate> $unrecognised */
         $unrecognised = [];
 
+        $seen = [];
         foreach ($this->candidates as $candidate) {
+            if ($seriesOnly) {
+                $set = $candidate->set;
+                if ($set === null || $set->type !== PosterSetType::Show || isset($seen[$set->id])) {
+                    continue;
+                }
+                $seen[$set->id] = true;
+            }
             $provider = $candidate->source === null
                 ? null
                 : PosterProvider::tryFrom($candidate->source);

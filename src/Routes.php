@@ -53,6 +53,7 @@ function registerRoutes(App $app): void
     $app->get('/plex-poster-image/{token}', PlexPosterImageController::class);
 
     $app->post('/library/{category}/change/upload', [ChangePosterController::class, 'upload']);
+    $app->post('/library/{category:movies|tv-shows|tv-seasons}/change/background', [ChangePosterController::class, 'background']);
     $app->post('/library/{category}/change/url', [ChangePosterController::class, 'url']);
     $app->post('/library/{category}/copy', [PosterCopyController::class, 'copy']);
     $app->post('/library/{category}/send-to-plex', [ChangePosterController::class, 'sendToPlex']);

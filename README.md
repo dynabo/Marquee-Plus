@@ -4,12 +4,17 @@
 can have a different owner. Browse the galleries separately and choose when to
 share a poster between them.
 
-[Docker Compose](#quick-start-docker-compose) · [Portainer upgrades](#portainer-updates-with-existing-data) · [Configuration](#configuration) · [In development](#in-development)
+[Docker Compose](#quick-start-docker-compose) · [Portainer upgrades](#portainer-updates-with-existing-data) · [Configuration](#configuration) · [Artwork tools](#artwork-tools)
 
 Marquee-Plus is a community fork of [Marquee](https://github.com/jeremehancock/Marquee),
 based on **2.20.0**. It runs in one container on Linux **AMD64** and **ARM64**.
-The Docker image keeps its original name so existing deployments can keep using
-`ghcr.io/dynabo/marquee-without-auth:latest`.
+Use `ghcr.io/dynabo/marquee-plus:latest` for Docker Compose and Portainer.
+
+> [!IMPORTANT]
+> **Upgrading an existing stack?** Change the image to
+> `ghcr.io/dynabo/marquee-plus:latest` and set `PLEX_SERVER_URL_1` to the
+> original first server address. Keep `PLEX_SERVER_URL_2`, the server order
+> and your existing `/config` mount unchanged. Back up the entire mount first.
 
 ## What Marquee-Plus adds
 
@@ -68,18 +73,18 @@ original mount, server order, addresses, user IDs and login mode. The check
 detects storage problems but cannot recover lost files.
 [See the Portainer checklist](#portainer-updates-with-existing-data).
 
-### In development
+### Artwork tools
 
-The following additions are being tested locally. They are **not included in
-the published Docker image or the current source on GitHub**.
-
+- **Wider gallery.** Desktop screens from 1280 pixels show eight posters per row.
+  Short rows stay centered and smaller screens adapt to the available space.
+  The gold **Clear search** link restores the current gallery.
 - **Series sets.** Search from a show, a linked season or **Related posters**.
   Compare the series cover and available season posters side by side, see which
   seasons are missing and apply the checked artwork in one step. A separate
   checkbox authorizes copying the selection to unique matches on the other server.
-- **Season backgrounds.** Preview a landscape JPG, PNG or WebP from a file or
-  public URL. Send it to the selected season and request a Plex background lock.
-  The series background, local poster and other server remain untouched.
+- **Movie, show and season backgrounds.** Preview a landscape JPG, PNG or WebP from a file or
+  public URL. Send it to the selected item and request a Plex background lock.
+  Other items, the stored poster and the other server remain untouched.
 
 ## Contents
 
@@ -158,12 +163,12 @@ by [tvtime.dev](https://tvtime.dev).
 ## Quick start (Docker Compose)
 
 **1. Configure Marquee-Plus.** Download [docker-compose.yml](https://raw.githubusercontent.com/dynabo/Marquee-Plus/main/docker-compose.yml).
-Compose uses the prebuilt image `ghcr.io/dynabo/marquee-without-auth:latest`
+Compose uses the prebuilt image `ghcr.io/dynabo/marquee-plus:latest`
 for Linux AMD64 and ARM64. Create a `.env` file alongside the Compose file
 and replace the example address with your Plex server's address.
 
 ```dotenv
-PLEX_SERVER_URL=http://192.168.1.10:32400
+PLEX_SERVER_URL_1=http://192.168.1.10:32400
 PLEX_LOGIN_REQUIRED=TRUE
 PUID=1000
 PGID=1000
@@ -248,7 +253,7 @@ container stopped. Keep SQLite companion files with their database.
 - For a stack using an existing host directory, use
   [docker-compose.portainer.yml](docker-compose.portainer.yml). Set
   `MARQUEE_CONFIG_DIR` to the verified absolute host path. Retain the same
-  `PLEX_SERVER_URL`, optional `PLEX_SERVER_URL_2` and login mode. The stack
+  `PLEX_SERVER_URL_1`, optional `PLEX_SERVER_URL_2` and login mode. The stack
   refuses to create a missing host path. The default Compose file still
   supports new installations and the original relative path.
 - If the host directory is empty, do not reimport, replace the container or
@@ -285,14 +290,14 @@ itself.
 ## Installing on Unraid
 
 The Unraid listing below is for upstream Marquee. To run Marquee-Plus, set the
-container repository to `ghcr.io/dynabo/marquee-without-auth:latest` and add
+container repository to `ghcr.io/dynabo/marquee-plus:latest` and add
 the [fork settings](#configuration) you need.
 
 Marquee is in the
 [Unraid Community Apps Store](https://ca.unraid.net/apps/marquee-185eiy60zl7wo2).
 
 1. Open the **Apps** tab, search for **Marquee**, and click **Install**.
-2. Fill in **`PLEX_SERVER_URL`**, your Plex server's address (for example
+2. Fill in **`PLEX_SERVER_URL_1`**, your Plex server's address (for example
    `http://192.168.1.10:32400`).
 3. Once the container starts, open the web UI and sign in to Plex, as in the
    [Quick start](#quick-start-docker-compose).
@@ -361,7 +366,24 @@ works even when the films share no words in their names.
   search on its own.
 - A collection that is missing a film your library holds gets the same offer.
 
+### Plex backgrounds
+
+Open **Change poster → Background** on a linked movie, show or season. Upload a JPG,
+PNG or WebP file or paste a public image URL. A landscape image works best.
+Preview it and confirm to send it to the active Plex server. Marquee asks Plex
+to lock the background against metadata refreshes. Other items,
+the poster files and the other server stay unchanged.
+
 ### Matching sets
+
+For a TV series, choose **Change poster → Series sets** on the show or any linked
+season, including in **Related posters** results. Choose a cover to review the
+show and available seasons together. The search lists sets identified by the
+artwork providers. If none are available, use **Single poster → Find Posters**.
+
+With two servers, tick **Also apply selected posters** in the review to confirm
+copying to the named server. Only unique matches are eligible. Each row reports
+the copy result. Leaving the box empty updates only the current server.
 
 Some posters in **Find Posters** are part of a set: one creator's matching artwork for
 a whole show and its seasons, or a film collection and its films. Marquee can apply the
@@ -504,7 +526,7 @@ Use **Settings** for everyday preferences. The following options are configured 
 
 | Variable | Description | Default |
 | --- | --- | --- |
-| `PLEX_SERVER_URL` | **Required.** Your Plex server's address, e.g. `http://10.0.0.5:32400`. Read on every start, so changing it is a compose edit and `docker compose up -d`. [Why it isn't a setting](#connecting-to-plex) | _(unset)_ |
+| `PLEX_SERVER_URL_1` | **Required.** Your Plex server's address, e.g. `http://10.0.0.5:32400`. Read on every start, so changing it is a compose edit and `docker compose up -d`. [Why it isn't a setting](#connecting-to-plex) | _(unset)_ |
 | `PLEX_SERVER_URL_2` | Optional second Plex address. Enables the server selector. | _(unset)_ |
 | `PLEX_SERVER_NAME` and `PLEX_SERVER_NAME_2` | Fallback labels until the Plex names are available. | Server 1 and Server 2 |
 | `PLEX_LOGIN_REQUIRED` | In this fork, `TRUE` requires each browser to sign in as the Plex server owner. `FALSE` lets browsers manage posters using the persistent connection after the owner links the server once. Recreate the service to apply changes. | `TRUE` |
@@ -589,7 +611,7 @@ connection, set `PLEX_LOGIN_REQUIRED` to `TRUE`, recreate the service, and sign 
 Marquee does nothing without Plex, so every page leads to the **Plex Connection**
 screen until you connect.
 
-1. Set `PLEX_SERVER_URL` to your server's address and start Marquee.
+1. Set `PLEX_SERVER_URL_1` to your server's address and start Marquee.
 2. Open Marquee. You land on **Plex Connection**, which is also the sign-in
    screen.
 3. Choose **Sign in with Plex**, then sign in and approve Marquee in the popup.
@@ -602,7 +624,7 @@ to a different Plex account, use **Disconnect from Plex** on the same screen.
 
 **If sign-in is refused,** the message says which of two things to fix. If Marquee
 couldn't reach your Plex server, the address is wrong rather than your account:
-check `PLEX_SERVER_URL` and that Plex is running.
+check `PLEX_SERVER_URL_1` and that Plex is running.
 
 <details>
 <summary><strong>Why is the Plex address not on the Settings screen?</strong></summary>
@@ -706,15 +728,11 @@ on once you have signed in.
 
 ### Pinning a Docker build
 
-To keep the dual-server build, set
-`image: ghcr.io/dynabo/marquee-without-auth:sha-6bca9d5` in your Compose file.
-The older `:2.20.0` image contains configurable login only. Use `:latest` to
-follow future builds. Keep the same `/config` mount and environment settings.
-
-The [dual-server build](https://github.com/dynabo/Marquee-Plus/commit/6bca9d55f33501706dda9d23a326e1feb79908ed)
-passed 1,494 automated tests. Browser checks used simulated Plex servers.
-Container recreation tests preserved both galleries and their credentials
-with the original storage attached.
+Use the `sha-` tag from a published Marquee-Plus build to pin a specific image,
+or use `ghcr.io/dynabo/marquee-plus:latest` for the latest published build.
+Keep the same `/config` mount and environment settings when switching builds.
+If the package is private, authenticate Docker or Portainer with a GitHub account
+that can read the package before pulling the image.
 
 ## FAQ
 
@@ -1034,7 +1052,7 @@ Marquee resolves the address first. It refuses anything private, loopback or lin
 every redirect, and allows ports 80 and 443 only. Without that, anyone who got hold of a
 signed-in session could use the feature to probe your network from inside it.
 
-This does not affect reaching your own Plex server: `PLEX_SERVER_URL` is normally a private
+This does not affect reaching your own Plex server: `PLEX_SERVER_URL_1` is normally a private
 address and is deliberately exempt.
 
 </details>

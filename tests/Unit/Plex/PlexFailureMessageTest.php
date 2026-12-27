@@ -38,7 +38,7 @@ final class PlexFailureMessageTest extends TestCase
         $message = $this->message->for(PlexException::connectionFailed());
 
         self::assertStringContainsString('Could not connect to the Plex server.', $message);
-        self::assertStringContainsString('PLEX_SERVER_URL', $message);
+        self::assertStringContainsString('PLEX_SERVER_URL_1', $message);
     }
 
     public function testSituationalFailuresGetNoRemedy(): void

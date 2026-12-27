@@ -87,6 +87,28 @@ final class MatchingSet
             }
         }
 
+        // The show's Plex key is also an exact link for imported seasons
+        // without a TMDB ID. Only use it when the chosen cover is in the set.
+        if ($previewed !== null && $start->mediaType === PlexMediaType::Show->value
+            && $set->items[$previewed]->mediaType === PlexMediaType::Show) {
+            $seasonPositions = [];
+            $showId = $set->items[$previewed]->tmdbId;
+            foreach ($set->items as $position => $entry) {
+                if ($entry->mediaType === PlexMediaType::Season && $entry->seasonNumber !== null
+                    && $entry->tmdbId === $showId) {
+                    $seasonPositions[$entry->seasonNumber] ??= $position;
+                }
+            }
+            foreach ($this->items->findBySetKey($start->ratingKey) as $season) {
+                if ($season->mediaType === PlexMediaType::Season->value && $season->tmdbId === null
+                    && $season->libraryTitle === $start->libraryTitle && $season->seasonNumber !== null
+                    && isset($seasonPositions[$season->seasonNumber])) {
+                    $positions[$season->ratingKey] = $seasonPositions[$season->seasonNumber];
+                    $matched[$season->ratingKey] = $season;
+                }
+            }
+        }
+
         $collections = $this->collectionsHolding($matched);
         foreach ($collections as $collection) {
             $position = $this->positionForCollection($set, $collection);

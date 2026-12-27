@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Config\LibraryExclusions;
 use App\Config\ServerProfile;
 use App\Database\PlexItemRecord;
 use App\Database\PlexItemRepository;
 use App\Plex\Export\ExportException;
+use App\Plex\PlexBackgroundWriter;
 use App\Plex\PlexException;
 use App\Plex\PlexFailureMessage;
 use App\Plex\PlexMediaType;
@@ -60,6 +62,8 @@ final class ChangePosterController
         private readonly MatchingSet $matchingSet,
         private readonly PosterStorage $storage,
         private readonly ServerProfile $server,
+        private readonly LibraryExclusions $exclusions,
+        private readonly PlexBackgroundWriter $backgrounds,
     ) {
     }
 
@@ -85,6 +89,39 @@ final class ChangePosterController
         }
 
         return $this->back($response, $category);
+    }
+
+    /** @param array<string, string> $args */
+    public function background(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $category = $this->requireCategory($request, $args);
+        $item = $this->items->findByFilename($category->value, $this->filename($request));
+        if ($item === null || PlexMediaType::fromString($item->mediaType)?->category() !== $category
+            || $this->exclusions->isExcluded($item->libraryTitle)) {
+            return $this->json($response, ['status' => 'failed', 'message' => 'This item is unavailable.']);
+        }
+
+        $body = (array) $request->getParsedBody();
+        $image = $request->getUploadedFiles()['poster'] ?? $body['url'] ?? null;
+        try {
+            if (!$image instanceof UploadedFileInterface && !is_string($image)) {
+                throw UploadException::failed();
+            }
+            $this->backgrounds->uploadBackground($item->ratingKey, $this->change->backgroundBytes($image));
+        } catch (UploadException | PlexException $e) {
+            return $this->json($response, ['status' => 'failed', 'message' => $this->plexMessage->for($e)]);
+        }
+
+        try {
+            $this->backgrounds->lockBackground($item->ratingKey);
+        } catch (PlexException) {
+            return $this->json($response, [
+                'status' => 'unlocked',
+                'message' => 'Background uploaded, but Plex could not lock it against future refreshes.',
+            ]);
+        }
+
+        return $this->json($response, ['status' => 'changed', 'message' => 'Background updated in Plex.']);
     }
 
     /**
@@ -316,6 +353,19 @@ final class ChangePosterController
             ]);
         }
 
+        $series = ($params['series'] ?? null) === '1';
+        if ($series) {
+            $record = $this->seriesFor($record);
+            if ($record === null) {
+                return $this->json($response, [
+                    'sections' => [],
+                    'error' => 'No linked series found. Import the show and its seasons first.',
+                    'partial' => false,
+                ]);
+            }
+            $type = PlexMediaType::Show;
+        }
+
         $query = new PosterQuery(
             title: $record->title,
             mediaType: $type,
@@ -368,14 +418,44 @@ final class ChangePosterController
                     $s->candidates,
                 ),
             ],
-            $result->sections(),
+            $result->sections(seriesOnly: $series),
         );
 
-        return $this->json($response, [
+        return $this->json($response, ($series ? ['series' => $record->filename] : []) + [
             'sections' => $sections,
             'error' => $this->messageFor($result->outcome),
             'partial' => $result->outcome === PosterSearchOutcome::Partial,
         ]);
+    }
+
+    private function seriesFor(PlexItemRecord $item): ?PlexItemRecord
+    {
+        if ($this->exclusions->isExcluded($item->libraryTitle)) {
+            return null;
+        }
+        if ($item->mediaType === PlexMediaType::Show->value) {
+            return $item;
+        }
+        if ($item->mediaType !== PlexMediaType::Season->value) {
+            return null;
+        }
+
+        // Older imports may only carry the parent TMDB ID. Never guess by title.
+        if (count($item->setKeys) === 1) {
+            $show = $this->items->findByRatingKey($item->setKeys[0]);
+            if ($show !== null && $show->mediaType === PlexMediaType::Show->value && $show->libraryTitle === $item->libraryTitle) {
+                return $show;
+            }
+        }
+        if ($item->tmdbId === null) {
+            return null;
+        }
+        $shows = array_values(array_filter(
+            $this->items->findByTmdbId(PlexMediaType::Show->value, $item->tmdbId),
+            static fn (PlexItemRecord $show): bool => $show->libraryTitle === $item->libraryTitle,
+        ));
+
+        return count($shows) === 1 ? $shows[0] : null;
     }
 
     /**

@@ -25,7 +25,7 @@ use InvalidArgumentException;
  * The address and the credential stay separately sourced on purpose. Signing in
  * supplies a credential, never an address; the address is configuration.
  *
- * The address is read from `PLEX_SERVER_URL` on every bootstrap rather than
+ * The address is read from `PLEX_SERVER_URL_1` on every bootstrap rather than
  * seeded into the store, which makes it the one piece of configuration a compose
  * file still owns. That is deliberate and is a security control — the reasoning
  * is on {@see \App\Settings\SettingKey}, and it is worth reading before moving
@@ -63,7 +63,7 @@ final class PlexConfig
     public static function resolve(PlexConnectionStore $connection, SettingsStore $settings, ?ServerProfile $server = null): self
     {
         return new self(
-            serverUrl: self::serverUrl(Env::str($server->urlKey ?? 'PLEX_SERVER_URL', '')),
+            serverUrl: self::serverUrl(Env::str($server->urlKey ?? 'PLEX_SERVER_URL_1', '')),
             token: $connection->token() ?? '',
             connectTimeout: max(self::MINIMUM_TIMEOUT, $settings->int(SettingKey::PlexConnectTimeout)),
             requestTimeout: max(self::MINIMUM_TIMEOUT, $settings->int(SettingKey::PlexRequestTimeout)),

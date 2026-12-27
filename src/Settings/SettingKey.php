@@ -21,7 +21,7 @@ namespace App\Settings;
  * overrides rather than settings an install is offered. Those stay on
  * {@see \App\Support\Env}.
  *
- * `PLEX_SERVER_URL` stays there too, and for a reason that is not like the
+ * `PLEX_SERVER_URL_1` stays there too, and for a reason that is not like the
  * others: it is a security control rather than a preference. Marquee admits the
  * Plex account that owns the configured server, so the address decides who is
  * let in, and while it comes from the environment, choosing it takes access to

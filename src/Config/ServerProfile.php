@@ -17,7 +17,7 @@ final readonly class ServerProfile
     private function __construct(public bool $dual, public bool $second)
     {
         $this->prefix = $second ? self::SECOND_PATH : '';
-        $this->urlKey = $second ? 'PLEX_SERVER_URL_2' : 'PLEX_SERVER_URL';
+        $this->urlKey = $second ? 'PLEX_SERVER_URL_2' : 'PLEX_SERVER_URL_1';
         $name = trim(Env::str($second ? 'PLEX_SERVER_NAME_2' : 'PLEX_SERVER_NAME', ''));
         $this->label = $name !== '' ? $name : ($second ? 'Server 2' : 'Server 1');
     }

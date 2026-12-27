@@ -288,7 +288,7 @@ final class PlexSignInServiceTest extends TestCase
         $service = $this->service([
             new Response(200, [], (string) json_encode(['id' => 42, 'code' => 'ABCD', 'expiresIn' => 900])),
             new Response(200, [], (string) json_encode(['id' => 42, 'authToken' => 'granted-token'])),
-            // Nothing is listening at PLEX_SERVER_URL.
+            // Nothing is listening at PLEX_SERVER_URL_1.
             new ConnectException('refused', new Request('GET', 'http://plex:32400/')),
         ], $store);
 

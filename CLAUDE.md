@@ -96,7 +96,7 @@ GitHub Release that powers the in-app update notice. Don't edit it outside
     `DISPLAY_ERRORS`, `UPDATE_REPO`, and `POSTER_SOURCE_URL` stay on the
     environment — the first locates the store itself, and the rest have to work
     when the store does not.
-  - **`PLEX_SERVER_URL` is a security control.** Marquee admits the Plex account that owns the configured
+  - **`PLEX_SERVER_URL_1` is a security control.** Marquee admits the Plex account that owns the configured
     server, so the address decides who gets in; setting it takes host access,
     and that access is the assertion stopping a stranger claiming a publicly
     reachable install. It is read from the environment on *every* boot — never
@@ -120,7 +120,7 @@ GitHub Release that powers the in-app update notice. Don't edit it outside
   existing poster (`poster-editing`).
 - **An address a user supplied is fetched through `PosterUrlFetcher`, never
   through the shared HTTP client.** That client is deliberately unrestricted
-  because `PlexClient` needs it — `PLEX_SERVER_URL` is normally a private
+  because `PlexClient` needs it — `PLEX_SERVER_URL_1` is normally a private
   address — so fetching user input with it would let a stolen session probe the
   LAN from inside. `PosterFetchWiringTest` guards the existing caller, but no
   test can catch a *new* service reaching for the shared client, which is why

@@ -46,6 +46,11 @@ final class ChangePosterService
      */
     public function changeFromUploadedFile(PosterCategory $category, string $filename, UploadedFileInterface $file): bool
     {
+        return $this->replaceAndPush($category, $filename, $this->uploadedImage($file));
+    }
+
+    private function uploadedImage(UploadedFileInterface $file): string
+    {
         if ($file->getError() !== UPLOAD_ERR_OK) {
             throw UploadException::failed();
         }
@@ -54,7 +59,27 @@ final class ChangePosterService
             throw UploadException::tooLarge($this->config->maxFileSize);
         }
 
-        return $this->replaceAndPush($category, $filename, $this->streamToTempFile($file->getStream()));
+        return $this->streamToTempFile($file->getStream());
+    }
+
+    /** Validate artwork for Plex without replacing any stored poster. */
+    public function backgroundBytes(UploadedFileInterface|string $image): string
+    {
+        $temp = is_string($image)
+            ? $this->bytesToTempFile($this->fetcher->fetch($image))
+            : $this->uploadedImage($image);
+
+        try {
+            $this->validateImage($temp);
+            $bytes = file_get_contents($temp);
+            if ($bytes === false) {
+                throw UploadException::failed();
+            }
+
+            return $bytes;
+        } finally {
+            $this->cleanup($temp);
+        }
     }
 
     /**
@@ -101,9 +126,6 @@ final class ChangePosterService
 
         $temp = $this->bytesToTempFile($this->plex->imageAt($candidate->path));
         try {
-            if (filesize($temp) > $this->config->maxFileSize) {
-                throw UploadException::tooLarge($this->config->maxFileSize);
-            }
             $this->validateImage($temp);
             $this->storage->replace($category, $filename, $temp);
         } finally {
@@ -153,9 +175,6 @@ final class ChangePosterService
     private function replaceAndPush(PosterCategory $category, string $filename, string $temp): bool
     {
         try {
-            if (filesize($temp) > $this->config->maxFileSize) {
-                throw UploadException::tooLarge($this->config->maxFileSize);
-            }
             $this->validateImage($temp);
             $this->storage->replace($category, $filename, $temp);
         } finally {
@@ -174,6 +193,9 @@ final class ChangePosterService
 
     private function validateImage(string $path): void
     {
+        if (filesize($path) > $this->config->maxFileSize) {
+            throw UploadException::tooLarge($this->config->maxFileSize);
+        }
         $info = @getimagesize($path);
         if ($info === false || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
             throw UploadException::notAnImage();

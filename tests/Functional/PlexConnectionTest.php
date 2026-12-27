@@ -164,14 +164,14 @@ final class PlexConnectionTest extends AppTestCase
     public function testDisconnectedScreenOffersNoWayBack(): void
     {
         // The gate would refuse it, so the link would bounce straight back here.
-        $app = $this->makeApp($this->env(['PLEX_SERVER_URL' => 'http://plex:32400']));
+        $app = $this->makeApp($this->env(['PLEX_SERVER_URL_1' => 'http://plex:32400']));
 
         self::assertStringNotContainsString('Back to gallery', (string) $this->get($app, '/login')->getBody());
     }
 
     public function testScreenWhenSignedInButNotConnected(): void
     {
-        $app = $this->makeApp($this->env(['PLEX_SERVER_URL' => 'http://plex:32400']));
+        $app = $this->makeApp($this->env(['PLEX_SERVER_URL_1' => 'http://plex:32400']));
         $this->signIn($app);
 
         $body = (string) $this->get($app, '/connect')->getBody();
@@ -187,7 +187,7 @@ final class PlexConnectionTest extends AppTestCase
      */
     public function testScreenOffersOneActionWhenSignedOut(): void
     {
-        $app = $this->makeApp($this->env(['PLEX_SERVER_URL' => 'http://plex:32400']));
+        $app = $this->makeApp($this->env(['PLEX_SERVER_URL_1' => 'http://plex:32400']));
 
         $body = (string) $this->get($app, '/login')->getBody();
 
@@ -200,11 +200,11 @@ final class PlexConnectionTest extends AppTestCase
 
     public function testScreenSaysWhenTheServerAddressIsMissing(): void
     {
-        // No PLEX_SERVER_URL. Signing in cannot supply an address, so offering
+        // No PLEX_SERVER_URL_1. Signing in cannot supply an address, so offering
         // it as the remedy would strand the user behind the gate.
         $body = (string) $this->get($this->makeApp($this->env()), '/login')->getBody();
 
-        self::assertStringContainsString('PLEX_SERVER_URL', $body);
+        self::assertStringContainsString('PLEX_SERVER_URL_1', $body);
         self::assertStringContainsString('docker compose up -d', $body);
         self::assertStringNotContainsString('Connect to Plex</button>', $body);
     }
@@ -212,7 +212,7 @@ final class PlexConnectionTest extends AppTestCase
     public function testScreenExplainsAnObsoleteEnvironmentToken(): void
     {
         $app = $this->makeApp($this->env([
-            'PLEX_SERVER_URL' => 'http://plex:32400',
+            'PLEX_SERVER_URL_1' => 'http://plex:32400',
             'PLEX_TOKEN' => 'left-over-from-an-older-version',
         ]));
 
@@ -373,7 +373,7 @@ final class PlexConnectionTest extends AppTestCase
     {
         // Signed in, so the connection gate is what turns the request away
         // rather than authentication — and it sends you to the connection view.
-        $app = $this->makeApp($this->env(['PLEX_SERVER_URL' => 'http://plex:32400']));
+        $app = $this->makeApp($this->env(['PLEX_SERVER_URL_1' => 'http://plex:32400']));
         $this->signIn($app);
 
         foreach (['/library/all', '/plex', '/orphans'] as $path) {
@@ -402,7 +402,7 @@ final class PlexConnectionTest extends AppTestCase
         }
 
         // A session but no connection.
-        $signedIn = $this->makeApp($this->env(['PLEX_SERVER_URL' => 'http://plex:32400']));
+        $signedIn = $this->makeApp($this->env(['PLEX_SERVER_URL_1' => 'http://plex:32400']));
         $this->signIn($signedIn);
         self::assertSame('/connect', $this->get($signedIn, '/library/all')->getHeaderLine('Location'));
     }
@@ -413,7 +413,7 @@ final class PlexConnectionTest extends AppTestCase
      */
     public function testTheTwoUrlsRedirectToEachOtherByState(): void
     {
-        $anonymous = $this->makeApp($this->env(['PLEX_SERVER_URL' => 'http://plex:32400']));
+        $anonymous = $this->makeApp($this->env(['PLEX_SERVER_URL_1' => 'http://plex:32400']));
         self::assertSame('/login', $this->get($anonymous, '/connect')->getHeaderLine('Location'));
 
         $signedIn = $this->connectedApp();
@@ -456,7 +456,7 @@ final class PlexConnectionTest extends AppTestCase
         ]))]);
 
         $app = $this->makeApp(
-            $this->env(['PLEX_SERVER_URL' => 'http://plex:32400']),
+            $this->env(['PLEX_SERVER_URL_1' => 'http://plex:32400']),
             [
                 PlexClient::class => static fn (): PlexClient => new FakePlexClient(),
                 ClientInterface::class => static fn (): ClientInterface => $plexTv,
@@ -502,7 +502,7 @@ final class PlexConnectionTest extends AppTestCase
         ]))]);
 
         $app = $this->makeApp(
-            $this->env(['PLEX_SERVER_URL' => 'http://plex:32400', 'PLEX_LOGIN_REQUIRED' => $loginRequired]),
+            $this->env(['PLEX_SERVER_URL_1' => 'http://plex:32400', 'PLEX_LOGIN_REQUIRED' => $loginRequired]),
             [
                 PlexClient::class => static fn (): PlexClient => new FakePlexClient(),
                 ClientInterface::class => static fn (): ClientInterface => $plexTv,
@@ -519,7 +519,7 @@ final class PlexConnectionTest extends AppTestCase
     }
 
     /**
-     * The owner signed in correctly; PLEX_SERVER_URL points at nothing. Telling
+     * The owner signed in correctly; PLEX_SERVER_URL_1 points at nothing. Telling
      * them their account does not own the server sends them to the one place
      * that is working.
      */
@@ -533,7 +533,7 @@ final class PlexConnectionTest extends AppTestCase
         ]))]);
 
         $app = $this->makeApp(
-            $this->env(['PLEX_SERVER_URL' => 'http://plex:32400']),
+            $this->env(['PLEX_SERVER_URL_1' => 'http://plex:32400']),
             [
                 PlexClient::class => static fn (): PlexClient => new FakePlexClient(),
                 ClientInterface::class => static fn (): ClientInterface => $plexTv,
@@ -569,7 +569,7 @@ final class PlexConnectionTest extends AppTestCase
             SessionInterface::class => static fn (): SessionInterface => new ArraySession(),
         ];
         $app = $this->makeApp($this->env([
-            'PLEX_SERVER_URL' => 'http://plex:32400',
+            'PLEX_SERVER_URL_1' => 'http://plex:32400',
             'PLEX_LOGIN_REQUIRED' => $loginRequired ? 'TRUE' : 'FALSE',
         ]), $overrides);
 

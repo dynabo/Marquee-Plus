@@ -237,7 +237,7 @@ def test_lock(opener):
         return True
     fail("Poster is NOT locked after Send to Plex.")
     info("Hints: is the poster linked to a Plex item (imported, not added)? "
-         "Are PLEX_SERVER_URL/PLEX_TOKEN correct in Marquee? Check marquee.log.")
+         "Are PLEX_SERVER_URL_1/PLEX_TOKEN correct in Marquee? Check marquee.log.")
     return False
 
 

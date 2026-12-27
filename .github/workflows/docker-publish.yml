@@ -1,37 +1,18 @@
 name: Publish Docker image
+run-name: Publish Marquee-Plus from ${{ github.ref_name }}
 
-# The run's title in the Actions list names what it publishes: the moving tag
-# for main and dev, the branch otherwise (such a run gets only sha-<short>), and
-# "(manual)" for a dispatch. Whether it is also a release is decided later, from
-# VERSION, so the merge job's name carries that instead.
-run-name: >-
-  Publish ${{ (github.event.workflow_run.head_branch || github.ref_name) == 'main' && ':latest'
-  || ((github.event.workflow_run.head_branch || github.ref_name) == 'dev' && ':dev'
-  || (github.event.workflow_run.head_branch || github.ref_name)) }}${{ github.event_name == 'workflow_dispatch' && ' (manual)' || '' }}
-
-# Native AMD64 and ARM64 builds publish by digest. The merge job tags the
-# combined image and makes the versioned images available on GitHub Releases.
-# Publishing is gated on CI: it runs when the CI workflow completes
-# successfully for a commit, never in parallel with it. A red CI publishes
-# nothing. CI is push-only (see ci.yml), so each commit has exactly one CI run
-# and therefore publishes exactly once — no duplicate to race or cancel. The
-# push-triggered job guard below stays as belt-and-suspenders. workflow_dispatch
-# stays available as a manual override.
-# NOTE: workflow_run reads THIS file from the default branch and its
-# github.ref/github.sha point at the default branch, not the tested commit —
-# so branch and sha below are derived from the workflow_run payload.
+# Manual publishing only. GitHub releases require a separate explicit opt-in.
 on:
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-    branches: [main, dev]
   workflow_dispatch:
+    inputs:
+      create_release:
+        description: Create a GitHub release and version tags
+        required: false
+        type: boolean
+        default: false
 
-# Serialize publishes for a branch so two never race. A superseding publish
-# queues behind the in-flight one and runs after it, rather than cancelling it —
-# no publish is ever cancelled automatically.
 concurrency:
-  group: docker-publish-${{ github.event.workflow_run.head_branch || github.ref_name }}
+  group: docker-publish-${{ github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -43,10 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     if: >-
       github.repository == 'dynabo/Marquee-Plus' &&
-      ((github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) ||
-       (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push' &&
-        github.event.workflow_run.head_repository.full_name == github.repository))
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
     outputs:
       sha: ${{ steps.ver.outputs.sha }}
       version: ${{ steps.ver.outputs.version }}
@@ -57,19 +35,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # Check out the commit CI tested, not the default branch that
-          # workflow_run resolves github.sha to.
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0        # full history + tags, so we can tell if this
           fetch-tags: true      # VERSION has already been released
 
       - name: Read version and detect a new release
         id: ver
         env:
-          # From the workflow_run payload on the automatic path; from the
-          # dispatched ref on a manual run.
-          BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
-          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          CREATE_RELEASE: ${{ inputs.create_release }}
         run: |
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
@@ -82,7 +57,7 @@ jobs:
 
           # Publish pinned tags on the release commit, including manual retries.
           release=false
-          if [ "$BRANCH" = "main" ]; then
+          if [ "$BRANCH" = "main" ] && [ "$CREATE_RELEASE" = "true" ]; then
             tag_sha=$(git rev-parse -q --verify "refs/tags/v$version^{commit}" || true)
             if [ -n "$tag_sha" ] && [ "$tag_sha" != "$SHA" ]; then
               echo "v$version already released — publishing :latest only."
@@ -97,12 +72,10 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/dynabo/marquee-without-auth
+          images: ghcr.io/dynabo/marquee-plus
           labels: |
             org.opencontainers.image.source=https://github.com/dynabo/Marquee-Plus
             org.opencontainers.image.version=${{ steps.ver.outputs.version }}
-          # Read sha/ref from the checked-out repo (the tested commit) rather
-          # than the workflow_run github context (the default branch).
           context: git
           tags: |
             type=raw,value=latest,enable=${{ steps.ver.outputs.branch == 'main' }}
@@ -177,7 +150,7 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           labels: ${{ needs.prepare.outputs.labels }}
-          outputs: type=image,name=ghcr.io/dynabo/marquee-without-auth,push-by-digest=true,name-canonical=true,push=true
+          outputs: type=image,name=ghcr.io/dynabo/marquee-plus,push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=marquee-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=marquee-${{ matrix.arch }}
 
@@ -233,7 +206,7 @@ jobs:
           # One file per architecture, named by its digest.
           refs=()
           for digest in *; do
-            refs+=("ghcr.io/dynabo/marquee-without-auth@sha256:$digest")
+            refs+=("ghcr.io/dynabo/marquee-plus@sha256:$digest")
           done
           docker buildx imagetools create "${args[@]}" "${refs[@]}"
 
@@ -258,9 +231,9 @@ jobs:
           SHA: ${{ needs.prepare.outputs.sha }}
         shell: bash
         run: |
-          image="ghcr.io/dynabo/marquee-without-auth:$VERSION"
+          image="ghcr.io/dynabo/marquee-plus:$VERSION"
           if ! gh release view "v$VERSION" >/dev/null 2>&1; then
-            gh release create "v$VERSION" --target "$SHA" --title "v$VERSION — Connexion Plex configurable" --generate-notes
+            gh release create "v$VERSION" --target "$SHA" --title "Marquee-Plus v$VERSION" --generate-notes
           fi
           for arch in amd64 arm64; do
             docker pull --platform "linux/$arch" "$image"

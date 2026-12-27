@@ -18,9 +18,9 @@
         return window.fetch(path, options);
     }
 
-    // A successful local action only asks for an offer. The second POST is
-    // possible only after the user has seen the receiving server and title.
-    function offerCopy(category, filename) {
+    // A copy requires explicit consent, either for one offer or for the
+    // selected series rows and the destination named in the review.
+    function offerCopy(category, filename, approvedDestination) {
         if (!document.documentElement.hasAttribute('data-server-path')) { return Promise.resolve(); }
 
         function request(confirmation) {
@@ -40,14 +40,23 @@
 
         return request().then(function (offer) {
             if (offer.status !== 'offer') { return offer; }
+            // The series review can grant consent once for the checked rows
+            // and the named server only. Still obtain a fresh offer for every file.
+            if (approvedDestination) {
+                return offer.destination === approvedDestination
+                    ? request(offer.confirmation)
+                    : { message: 'Destination changed. Copy skipped.' };
+            }
             return new Promise(function (resolve) {
                 dispatch('gallery:copy', { offer: offer, resolve: resolve });
             }).then(function (accepted) {
                 return accepted ? request(offer.confirmation) : null;
             });
         }).then(function (result) {
+            if (approvedDestination) { return result && result.message || 'Copy skipped.'; }
             if (result && result.message) { dispatch('gallery:toast', { text: result.message }); }
         }).catch(function () {
+            if (approvedDestination) { return 'Could not confirm the copy on the other server.'; }
             dispatch('gallery:toast', { text: 'Could not confirm the update on the other server.' });
         });
     }
@@ -386,6 +395,8 @@
             page: '',
             rows: [],
             notCovered: [],
+            series: false,
+            destination: '',
             running: false,
             stopping: false,
             done: false,
@@ -1281,7 +1292,7 @@
                                     // address instead.
                                     self._stop(
                                         'Marquee could not reach your Plex server. '
-                                        + 'Check PLEX_SERVER_URL and that the Plex '
+                                        + 'Check ' + (serverPath ? 'PLEX_SERVER_URL_2' : 'PLEX_SERVER_URL_1') + ' and that the Plex '
                                         + 'server is running.'
                                     );
                                     return;
@@ -1361,7 +1372,7 @@
                     this.copy.resolve(accepted);
                     this.copy.resolve = null;
                 },
-                change: { open: false, tab: 'upload', filename: '', title: '', category: '' },
+                change: { open: false, mode: 'poster', tab: 'upload', filename: '', title: '', category: '' },
                 // The Find Posters search only. The full-screen step it used to
                 // own now lives in `preview` below, shared with the other two
                 // tabs — a search that is `applying` made no sense on a dialog
@@ -1815,8 +1826,21 @@
                     target.scrollTop = 0;
                 },
 
+                artworkMode: function (mode) {
+                    if (mode === this.change.mode) { return; }
+                    this.change.mode = mode;
+                    this.change.tab = mode === 'series' ? 'find' : 'upload';
+                    this._finderAsked++;
+                    this.finder = { loading: false, error: '', notice: '', sections: [] };
+                    this.$refs.changeFile.value = '';
+                    this.$refs.changeUrl.value = '';
+                    if (mode === 'series') { this.findPosters(); }
+                },
+                _finderAsked: 0,
                 openChange: function (filename, title, category, linked) {
+                    this._finderAsked++;
                     this.change = {
+                        mode: 'poster',
                         open: true,
                         tab: 'upload',
                         filename: filename,
@@ -1905,11 +1929,14 @@
                 },
                 findPosters: function () {
                     var self = this;
+                    var asked = ++this._finderAsked;
+                    var series = this.change.mode === 'series';
                     this.finder = { loading: true, error: '', notice: '', sections: [] };
-                    fetch('/library/' + this.change.category + '/find-posters?filename=' + encodeURIComponent(this.change.filename),
+                    fetch('/library/' + this.change.category + '/find-posters?filename=' + encodeURIComponent(this.change.filename) + (series ? '&series=1' : ''),
                         { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
                         .then(function (r) { return r.ok ? r.json() : { sections: [], error: 'Search failed.' }; })
                         .then(function (d) {
+                            if (asked !== self._finderAsked) { return; }
                             var message = d.error || '';
                             // A partial result is a success that also carries a
                             // warning: it has candidates to show, so its message
@@ -1921,6 +1948,7 @@
                             // never learns a provider name and a new one needs no
                             // change here. Within a section the server's order is
                             // the poster source's own ranking.
+                            self.change.series = d.series;
                             self.finder = {
                                 loading: false,
                                 error: d.partial ? '' : message,
@@ -1928,7 +1956,11 @@
                                 sections: Array.isArray(d.sections) ? d.sections : [],
                             };
                         })
-                        .catch(function () { self.finder = { loading: false, error: 'Search failed.', notice: '', sections: [] }; });
+                        .catch(function () {
+                            if (asked === self._finderAsked) {
+                                self.finder = { loading: false, error: 'Search failed.', notice: '', sections: [] };
+                            }
+                        });
                 },
 
                 // The full-screen step, shared by all three tabs: see the image
@@ -1965,6 +1997,10 @@
                 // which the server already resolved.
                 openPreview: function (src, source, file, token, page, service, creator, set) {
                     this._revokePreviewSrc();
+                    if (this.change.mode === 'series') {
+                        this.openMatching({ url: src, set: set });
+                        return;
+                    }
                     this.preview = {
                         open: true,
                         src: src,
@@ -2056,6 +2092,25 @@
                     var body = new FormData();
                     body.append('filename', filename);
                     body.append(field, payload);
+                    if (this.change.mode === 'background') {
+                        fetch('/library/' + category + '/change/background', {
+                            method: 'POST',
+                            body: body,
+                            headers: withCsrf({ Accept: 'application/json' }),
+                            credentials: 'same-origin',
+                        }).then(function (r) {
+                            if (!r.ok) { throw new Error('Background failed'); }
+                            return r.json();
+                        }).then(function (result) {
+                            self.closePreview();
+                            self.change.open = result.status === 'failed';
+                            self.notify(result.message);
+                        }).catch(function () {
+                            self.preview.confirming = false;
+                            self.notify('Could not update the background.');
+                        }).finally(function () { self.preview.applying = false; });
+                        return;
+                    }
                     fetch('/library/' + category + '/change/' + endpoint, {
                         method: 'POST',
                         body: body,
@@ -2099,17 +2154,20 @@
                         .finally(function () { self.preview.applying = false; });
                 },
 
-                // Matching sets. The review is reached from a poster the user is
-                // already previewing, and lists what the set would change here.
+                // Review from a preview or directly from a series search result.
                 //
                 // The set is asked for only now, not when the preview opened: most
                 // previews are closed again, and each request reaches the service
                 // that hosts the posters.
-                openMatching: function () {
+                openMatching: function (candidate) {
                     var self = this;
-                    var set = this.preview.set;
+                    var set = candidate ? candidate.set : this.preview.set;
+                    // A series search started on a season returns a show poster.
+                    // Anchor the preview to the show so it never replaces a season.
+                    var series = this.change.mode === 'series';
+                    var category = series ? 'tv-shows' : this.change.category;
                     if (!set || this.matching.open) { return; }
-                    this.matching = Object.assign(emptyMatching(), { open: true, loading: true });
+                    this.matching = Object.assign(emptyMatching(), { open: true, loading: true, series: set.type === 'show' });
                     // A slow answer can arrive after this review was closed, and even
                     // after another was opened. It is only wanted by the one that asked.
                     //
@@ -2117,12 +2175,12 @@
                     // object kept here, which never equals the original.
                     var asked = ++this._matchingAsked;
                     var query = new URLSearchParams({
-                        filename: this.change.filename,
+                        filename: series ? this.change.series : this.change.filename,
                         id: set.id,
                         type: set.type,
-                        url: this.preview.src,
+                        url: candidate ? candidate.url : this.preview.src,
                     });
-                    fetch('/library/' + this.change.category + '/matching-set?' + query,
+                    fetch('/library/' + category + '/matching-set?' + query,
                         { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
                         .then(function (r) {
                             if (!r.ok) { throw new Error('Set failed'); }
@@ -2258,6 +2316,7 @@
                 // Always settles, and never rejects: one poster going wrong must not
                 // stop the ones after it.
                 _changeMatchingRow: function (row) {
+                    var review = this.matching;
                     var body = new FormData();
                     body.append('filename', row.filename);
                     body.append('url', row.url);
@@ -2275,7 +2334,13 @@
                             var known = d.status === 'changed' || d.status === 'not_sent';
                             row.message = d.message || 'Could not change this poster.';
                             row.status = known ? d.status : 'failed';
-                            if (d.status === 'changed') { return offerCopy(row.category, row.filename); }
+                            if (d.status !== 'changed') { return; }
+                            if (!review.series) { return offerCopy(row.category, row.filename); }
+                            if (review.destination) {
+                                return offerCopy(row.category, row.filename, review.destination).then(function (message) {
+                                    row.copyMessage = message;
+                                });
+                            }
                         })
                         .catch(function () {
                             row.message = 'Could not change this poster.';

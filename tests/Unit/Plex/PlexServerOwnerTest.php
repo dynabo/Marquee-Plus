@@ -88,7 +88,7 @@ final class PlexServerOwnerTest extends TestCase
     }
 
     /**
-     * PLEX_SERVER_URL pointing at some other web application. That is an
+     * PLEX_SERVER_URL_1 pointing at some other web application. That is an
      * address problem, and refusing the user's Plex account for it would be the
      * bug this class was changed to remove.
      */
