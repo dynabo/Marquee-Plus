@@ -57,6 +57,7 @@
 <div data-gallery data-base="{{ base }}" x-data="galleryUI"
      @gallery:view.window="view($event.detail.url)"
      @gallery:change.window="openChange($event.detail.filename, $event.detail.title, $event.detail.category, $event.detail.linked)"
+     @gallery:copy.window="askCopy($event.detail)"
      @gallery:confirm.window="askConfirm($event.detail)"
      @gallery:toast.window="notify($event.detail.text)"
      @gallery:sheet.window="openSheet($event.detail)"
@@ -758,6 +759,37 @@
             </div>
         </div>
     </div>
+
+    {% if server.dual %}
+        <div class="modal modal--copy" x-show="copy.open" x-cloak {{ tx.dialog() }}
+             @keydown.escape.stop="answerCopy(false)" style="display:none">
+            <div class="modal__backdrop" @click="answerCopy(false)"></div>
+            <div class="modal__panel" role="dialog" aria-modal="true" tabindex="-1"
+                 aria-label="Apply to both servers?" aria-describedby="copy-details">
+                <div class="modal__head">
+                    <h2>Apply to both servers?</h2>
+                    <button type="button" class="modal__close" aria-label="Close" @click="answerCopy(false)">&times;</button>
+                </div>
+                <div id="copy-details" class="copy-details">
+                    <img class="copy-poster" :src="copy.offer.poster || null" alt="">
+                    <div class="copy-info">
+                        <strong x-text="copy.offer.title"></strong>
+                        <span class="copy-library" x-text="copy.offer.library"></span>
+                        <div class="copy-route">
+                            <span x-text="copy.offer.source"></span>
+                            <span aria-hidden="true">{{ icons.icon('import', 18) }}</span>
+                            <strong x-text="copy.offer.destination"></strong>
+                        </div>
+                        <p>This will replace the poster on <strong x-text="copy.offer.destination"></strong> in Marquee and Plex.</p>
+                    </div>
+                </div>
+                <div class="modal__actions">
+                    <button type="button" class="btn btn--accent" @click="answerCopy(true)">Apply poster</button>
+                    <button type="button" class="btn" @click="answerCopy(false)">Cancel</button>
+                </div>
+            </div>
+        </div>
+    {% endif %}
 
     {# Shared confirm dialog, mobile action tray, fullscreen viewer, and toast. #}
     {% include 'partials/_overlays.html.twig' %}

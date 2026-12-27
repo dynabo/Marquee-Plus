@@ -40,8 +40,11 @@
 
         return request().then(function (offer) {
             if (offer.status !== 'offer') { return offer; }
-            if (window.confirm(offer.message)) { return request(offer.confirmation); }
-            return null;
+            return new Promise(function (resolve) {
+                dispatch('gallery:copy', { offer: offer, resolve: resolve });
+            }).then(function (accepted) {
+                return accepted ? request(offer.confirmation) : null;
+            });
         }).then(function (result) {
             if (result && result.message) { dispatch('gallery:toast', { text: result.message }); }
         }).catch(function () {
@@ -432,7 +435,7 @@
         document.addEventListener('touchstart', function (e) {
             var grip = e.target.closest('.sheet__grip, .sheet__head, .modal__head');
             var panel = grip ? grip.closest('.sheet__panel, .modal__panel') : null;
-            if (!panel) { return; }
+            if (!panel || panel.closest('.modal--copy')) { return; }
             drag = { panel: panel, startY: e.touches[0].clientY, dy: 0, h: panel.offsetHeight };
             panel.style.transition = 'none';
         }, { passive: true });
@@ -1345,6 +1348,19 @@
 
         window.Alpine.data('galleryUI', function () {
             return Object.assign(overlayComponent(), {
+                copy: { open: false, offer: {}, resolve: null },
+                askCopy: function (detail) {
+                    // A newer offer invalidates the previous single-use token.
+                    this.answerCopy(false);
+                    this.toast.show = false;
+                    this.copy = { open: true, offer: detail.offer, resolve: detail.resolve };
+                },
+                answerCopy: function (accepted) {
+                    if (!this.copy.open) { return; }
+                    this.copy.open = false;
+                    this.copy.resolve(accepted);
+                    this.copy.resolve = null;
+                },
                 change: { open: false, tab: 'upload', filename: '', title: '', category: '' },
                 // The Find Posters search only. The full-screen step it used to
                 // own now lives in `preview` below, shared with the other two

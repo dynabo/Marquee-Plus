@@ -303,32 +303,41 @@ body {
     text-decoration: none;
 }
 
+html[data-server-path] .brand { margin-right: auto; min-width: 0; }
+html[data-server-path] .brand span,
+.server-link__name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
 .server-switch {
     display: flex;
-    margin-inline: 8px;
-    background: var(--surface);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-md);
-    padding: 3px;
-    font-size: .85rem;
-    font-weight: 600;
+    align-items: center;
+    gap: 4px;
+    margin-left: 8px;
+    padding-left: 10px;
+    border-left: 1px solid var(--border);
+    max-width: 39%;
 }
 
-.server-switch a {
-    padding: 9px;
-    max-width: min(18vw, 9rem);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+.server-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    padding: 8px 10px;
+    font-size: .92rem;
+    border: 1px solid transparent;
     border-radius: var(--radius-sm);
+    transition: background var(--dur-base) var(--ease-standard),
+                border-color var(--dur-base) var(--ease-standard),
+                color var(--dur-base) var(--ease-standard);
 }
-
-.server-switch a:hover { background: var(--surface-3); }
-.server-switch a[aria-current] { background: var(--accent); color: #1c1e24; }
 
 @media (max-width: 860px) {
     html[data-server-path] .brand span { display: none; }
-    .server-switch a { max-width: 25vw; padding-inline: 5px; }
+    .server-switch { max-width: 49%; }
 }
 
 .topnav {
@@ -359,6 +368,9 @@ body {
 
 /* .topbar a is (0,1,1) and would otherwise beat .btn's own colour, so the hover
    and focus states are stated at matching weight. */
+.topbar .server-link[aria-current],
+.topbar .server-link:hover,
+.topbar .server-link:focus-visible,
 .topbar .topnav__desktop .nav-item:hover,
 .topbar .topnav__desktop .nav-item:focus-visible {
     background: var(--surface-2);
@@ -2645,6 +2657,83 @@ h1 {
     z-index: 65;
 }
 
+/* A copy can follow a matching-set edit. Keep the decision above that
+   review and centered even at widths where other dialogs become trays. */
+.modal.modal--copy {
+    z-index: 75;
+    align-items: center;
+}
+
+.modal--copy .modal__panel {
+    width: min(460px, 92vw);
+    max-height: 90dvh;
+    overflow-y: auto;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--elev-4);
+    padding: clamp(16px, 4vw, 22px);
+}
+
+.modal--copy.overlay-shut .modal__panel { transform: scale(.96); }
+.modal--copy .modal__head { padding: 0; gap: 12px; }
+.modal--copy .modal__close { display: block; }
+
+.copy-details {
+    display: grid;
+    grid-template-columns: 26% 1fr;
+    align-items: center;
+    gap: clamp(12px, 4vw, 20px);
+    margin-top: 18px;
+}
+
+.copy-poster {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    box-shadow: var(--elev-2);
+}
+
+.copy-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+}
+
+.copy-library,
+.copy-info p {
+    display: block;
+    font-size: .88rem;
+    color: var(--muted);
+}
+
+.copy-info p { margin: 8px 0 0; }
+.copy-info p strong { color: var(--ink); font-weight: 500; }
+
+.copy-route {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin-top: 14px;
+    font-size: .92rem;
+}
+
+.copy-route .icon { display: block; }
+.copy-route strong { color: var(--accent); }
+
+.modal--copy .modal__actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--border-strong);
+    padding-top: 16px;
+}
+
+.modal--copy .modal__actions .btn { width: auto; }
+@media (max-width: 480px) {
+    .modal--copy .modal__actions .btn { flex: 1 0 auto; padding: 10px 12px; }
+}
+
 /* The focus manager moves focus onto the dialog panel itself when an overlay
    opens (see gallery.js), so the panel's name is announced and the user tabs
    forward through its contents. Suppress the ring that would otherwise draw
@@ -3551,6 +3640,16 @@ h1 {
    query could not do at equal specificity.
    ========================================================================== */
 @media (max-width: 640px) {
+    html[data-server-path] .topnav { order: 1; }
+    html[data-server-path] .topbar { padding-inline: 12px; }
+    .server-switch {
+        max-width: calc(100% - 88px);
+        margin: 0 4px;
+        padding: 0;
+        border: 0;
+    }
+    .server-link { padding: 9px 7px; font-size: .85rem; gap: 7px; }
+
     .container {
         padding: 20px 14px;
     }

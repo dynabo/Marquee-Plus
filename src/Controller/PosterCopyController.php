@@ -6,8 +6,8 @@ namespace App\Controller;
 
 use App\Config\LibraryExclusions;
 use App\Config\PlexConfig;
-use App\Config\ServerProfile;
 use App\Database\PlexItemRepository;
+use App\Plex\Connection\ServerBadge;
 use App\Plex\Export\ExportException;
 use App\Plex\PlexException;
 use App\Poster\Edit\CopyDestination;
@@ -24,7 +24,7 @@ final readonly class PosterCopyController
     private const PENDING = 'poster_copy';
 
     public function __construct(
-        private ServerProfile $server,
+        private ServerBadge $badge,
         private PlexConfig $plex,
         private PlexItemRepository $items,
         private LibraryExclusions $exclusions,
@@ -52,7 +52,7 @@ final readonly class PosterCopyController
             return $this->reply($response, 'unlinked');
         }
 
-        $name = $target->server->label;
+        $name = $target->badge->alongside($this->badge);
         if (!$target->accessible()) {
             return $this->reply($response, 'unavailable', "Connect and sign in to {$name} to copy posters.");
         }
@@ -88,12 +88,15 @@ final readonly class PosterCopyController
                 ? $match->parentTitle . ' · Season ' . $match->seasonNumber
                 : $match->title . ($match->year ? " ({$match->year})" : '');
 
-            return $this->reply(
-                $response,
-                'offer',
-                "Also apply the poster from {$this->server->label} to {$name}?\n\n{$title} · {$match->libraryTitle}\n\nThis will replace the poster in the other gallery and on Plex.",
-                $token,
-            );
+            return $this->reply($response, 'offer', details: [
+                'confirmation' => $token,
+                'title' => $title,
+                'library' => $match->libraryTitle,
+                'source' => $this->badge->alongside($target->badge),
+                'destination' => $name,
+                'poster' => $this->badge->profile->prefix . '/posters/' . $category->value
+                    . '/' . rawurlencode($source->filename) . '?v=' . substr($fingerprint, 0, 16),
+            ]);
         }
 
         if (!is_array($pending) || !is_string($body['confirmation']) || !is_string($pending['token'] ?? null)
@@ -115,9 +118,10 @@ final readonly class PosterCopyController
             : $this->reply($response, 'not_sent', "Saved in the {$name} gallery. Plex did not confirm the update.");
     }
 
-    private function reply(ResponseInterface $response, string $status, string $message = '', ?string $confirmation = null): ResponseInterface
+    /** @param array<string, string> $details */
+    private function reply(ResponseInterface $response, string $status, string $message = '', array $details = []): ResponseInterface
     {
-        $response->getBody()->write(json_encode(compact('status', 'message', 'confirmation'), JSON_THROW_ON_ERROR));
+        $response->getBody()->write(json_encode(compact('status', 'message') + $details, JSON_THROW_ON_ERROR));
 
         return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');
     }

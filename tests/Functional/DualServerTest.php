@@ -16,6 +16,7 @@ use function App\createApp;
 use App\Database\Database;
 use App\Database\PlexItemRecord;
 use App\Database\PlexItemRepository;
+use App\Database\PlexServerRepository;
 
 use function App\handleRequest;
 
@@ -54,6 +55,8 @@ final class DualServerTest extends AppTestCase
         mkdir($this->dir . '/images/server-2/movies', 0o775, true);
         file_put_contents($this->dir . '/images/movies/First.png', $this->pngBytes(3, 5));
         file_put_contents($this->dir . '/images/server-2/movies/Second.png', $this->pngBytes(2, 4));
+        (new PlexServerRepository(new Database($this->dir . '/marquee.sqlite')))->remember('Home');
+        (new PlexServerRepository(new Database($second . '/marquee.sqlite')))->remember('Family');
         $first = new PlexItemRepository(new Database($this->dir . '/marquee.sqlite'));
         $this->other = new PlexItemRepository(new Database($second . '/marquee.sqlite'));
         $first->upsert(new PlexItemRecord('7', 'movie', 'movies', 'One', 'Solaris', 'First.png', 1, tmdbId: '593'));
@@ -83,6 +86,11 @@ final class DualServerTest extends AppTestCase
         self::assertStringContainsString('src="/server-2/posters/movies/Second.png', $html);
         self::assertStringContainsString('action="/server-2/library/movies/send-to-plex"', $html);
         self::assertStringContainsString('href="/server-2/settings"', $html);
+        self::assertStringContainsString('class="server-link" href="/"', $html);
+        self::assertStringContainsString('class="server-link__name">Home</span>', $html);
+        self::assertStringContainsString('class="server-link__name">Family</span>', $html);
+        self::assertMatchesRegularExpression('~class="server-link" href="/server-2/connect"\s+aria-current="true"~', $html);
+        self::assertStringContainsString('class="modal modal--copy"', $html);
         self::assertStringNotContainsString('First.png', $html);
         self::assertStringNotContainsString('other-owner', $html);
         $config = buildContainer(server: ServerProfile::primary()->other())->get(PlexConfig::class);
@@ -91,6 +99,16 @@ final class DualServerTest extends AppTestCase
         self::assertSame('other-owner', $config->token);
         putenv('PLEX_SERVER_URL_2');
         self::assertSame(404, handleRequest($root)->getStatusCode());
+    }
+
+    public function testDuplicateNamesStayDistinctInTheSelectorAndTab(): void
+    {
+        (new PlexServerRepository(new Database($this->dir . '/server-2/marquee.sqlite')))->remember('Home');
+        $page = handleRequest((new ServerRequestFactory())->createServerRequest('GET', '/library/all'));
+        $html = (string) $page->getBody();
+        self::assertStringContainsString('<title>Home (1) · ', $html);
+        self::assertStringContainsString('class="server-link__name">Home (1)</span>', $html);
+        self::assertStringContainsString('class="server-link__name">Home (2)</span>', $html);
     }
 
     public function testOwnersMustSignInSeparatelyForCopyAndLogoutIsScoped(): void
@@ -103,6 +121,8 @@ final class DualServerTest extends AppTestCase
         self::assertStringContainsString('"unavailable"', (string) $this->postForm($app, self::COPY, self::FORM)->getBody());
         $other = buildContainer(server: ServerProfile::primary()->other())->get(SessionAuthenticator::class);
         self::assertInstanceOf(SessionAuthenticator::class, $other);
+        $login = handleRequest((new ServerRequestFactory())->createServerRequest('GET', '/server-2/login'));
+        self::assertStringNotContainsString('>Family</span>', (string) $login->getBody());
         $other->establish();
         self::assertStringContainsString('"offer"', (string) $this->postForm($app, self::COPY, self::FORM)->getBody());
         $other->logout();
@@ -125,6 +145,12 @@ final class DualServerTest extends AppTestCase
         $offer = json_decode((string) $this->postForm($app, self::COPY, self::FORM)->getBody(), true);
         self::assertIsArray($offer);
         self::assertSame('offer', $offer['status']);
+        self::assertSame('Home', $offer['source']);
+        self::assertSame('Family', $offer['destination']);
+        self::assertSame('Solaris', $offer['title']);
+        self::assertSame('Two', $offer['library']);
+        self::assertIsString($offer['poster']);
+        self::assertStringStartsWith('/posters/movies/First.png?v=', $offer['poster']);
         self::assertIsString($offer['confirmation']);
         self::assertSame([], $writer->uploaded);
         self::assertSame($this->pngBytes(2, 4), file_get_contents($file));

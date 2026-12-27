@@ -128,8 +128,8 @@ docker compose up -d
 
 **4. Go to Import from Plex** to pull in your posters.
 
-With two servers, use the header selector and repeat steps 3 and 4 for each
-one. Choose the respective owner's Plex account in the Plex sign-in window.
+With two servers, select a server name at the top right and repeat steps 3 and 4 for each
+one. The highlighted name opens its connection settings. Choose the respective owner's Plex account in the Plex sign-in window.
 If Plex remembers the previous account, sign out of plex.tv before linking
 the next owner. With `PLEX_LOGIN_REQUIRED=TRUE`, sign in to both in the same
 browser to copy posters. With `FALSE`, anyone who can reach Marquee can
@@ -404,7 +404,7 @@ what can't be a setting:
 | --- | --- | --- |
 | `PLEX_SERVER_URL` | **Required.** Your Plex server's address, e.g. `http://10.0.0.5:32400`. Read on every start, so changing it is a compose edit and `docker compose up -d`. [Why it isn't a setting](#connecting-to-plex) | _(unset)_ |
 | `PLEX_SERVER_URL_2` | Optional second Plex address. Enables the server selector. | _(unset)_ |
-| `PLEX_SERVER_NAME` and `PLEX_SERVER_NAME_2` | Labels in the selector and copy confirmation. | Server 1 and Server 2 |
+| `PLEX_SERVER_NAME` and `PLEX_SERVER_NAME_2` | Fallback labels until the Plex names are available. | Server 1 and Server 2 |
 | `PLEX_LOGIN_REQUIRED` | In this fork, `TRUE` requires each browser to sign in as the Plex server owner. `FALSE` lets browsers manage posters using the persistent connection after the owner links the server once. Recreate the service to apply changes. | `TRUE` |
 | `PUID` / `PGID` | User / group id that owns the `/config` volume | `911` |
 | `TZ` | Timezone (e.g. `America/New_York`) | `Etc/UTC` |

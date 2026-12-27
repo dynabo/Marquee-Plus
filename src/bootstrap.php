@@ -23,6 +23,7 @@ use App\Plex\Connection\PlexConnectionState;
 use App\Plex\Connection\PlexConnectionStatus;
 use App\Plex\Connection\PlexConnectionStore;
 use App\Plex\Connection\PlexPinClient;
+use App\Plex\Connection\ServerBadge;
 use App\Plex\HttpPlexClient;
 use App\Plex\Import\ImportService;
 use App\Plex\PlexClient;
@@ -86,7 +87,7 @@ function buildContainer(array $overrides = [], ?ServerProfile $server = null): C
     $builder = new ContainerBuilder();
     $builder->addDefinitions([
         ServerProfile::class => $server ?? ServerProfile::primary(),
-        // Only a copy request builds a second set of services. Its session
+        // Each server has its own services. The second session
         // reads the other owner's keys from the already active PHP session.
         'copy.target' => static function (ServerProfile $server): ?CopyDestination {
             if (!$server->dual) {
@@ -242,12 +243,24 @@ function buildContainer(array $overrides = [], ?ServerProfile $server = null): C
             SessionAuthenticator $auth,
             PlexConnectionStatus $connection,
             ServerProfile $server,
+            Container $container,
         ): Twig {
             $twig = Twig::create(dirname(__DIR__) . '/templates', ['cache' => false]);
             // `site_title` names this install and is user-configurable;
             // `app_name` names the product and is not.
             $twig->getEnvironment()->addGlobal('server', $server);
             $twig->getEnvironment()->addGlobal('server_path', $server->prefix);
+            // Resolve after the middleware starts the session, and only on
+            // pages which actually show the two server names.
+            $twig->getEnvironment()->addFunction(new TwigFunction(
+                'server_badges',
+                static function () use ($server, $container): array {
+                    $current = $container->get(ServerBadge::class);
+                    $other = buildContainer(server: $server->other())->get(ServerBadge::class);
+
+                    return $server->second ? [$other, $current] : [$current, $other];
+                },
+            ));
             $twig->getEnvironment()->addGlobal('site_title', $config->siteTitle);
             $twig->getEnvironment()->addGlobal('app_name', AppConfig::APP_NAME);
             $twig->getEnvironment()->addGlobal('app_version', readVersion());

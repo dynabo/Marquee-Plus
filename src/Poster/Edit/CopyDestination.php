@@ -8,16 +8,16 @@ use App\Auth\SessionAuthenticator;
 use App\Config\AuthConfig;
 use App\Config\LibraryExclusions;
 use App\Config\PlexConfig;
-use App\Config\ServerProfile;
 use App\Database\PlexItemRecord;
 use App\Database\PlexItemRepository;
+use App\Plex\Connection\ServerBadge;
 use App\Poster\PosterStorage;
 
 /** All dependencies here belong to the receiving server. */
 final readonly class CopyDestination
 {
     public function __construct(
-        public ServerProfile $server,
+        public ServerBadge $badge,
         public PlexConfig $plex,
         public PosterStorage $storage,
         public ChangePosterService $change,

@@ -50,8 +50,7 @@ final class SessionAuthenticator
             return false;
         }
 
-        $expiresAt = Scalar::int($this->session->get(self::KEY_EXPIRES_AT, 0));
-        if (time() >= $expiresAt) {
+        if (!$this->hasLiveSession()) {
             $this->logout();
 
             return false;
@@ -60,6 +59,13 @@ final class SessionAuthenticator
         $this->renew();
 
         return true;
+    }
+
+    /** Displaying the other server in the header must not extend its login. */
+    public function hasLiveSession(): bool
+    {
+        return $this->session->get(self::KEY_AUTHENTICATED) === true
+            && Scalar::int($this->session->get(self::KEY_EXPIRES_AT, 0)) > time();
     }
 
     /**
