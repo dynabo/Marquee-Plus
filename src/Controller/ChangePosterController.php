@@ -9,11 +9,16 @@ use App\Config\ServerProfile;
 use App\Database\PlexItemRecord;
 use App\Database\PlexItemRepository;
 use App\Plex\Export\ExportException;
+use App\Plex\PlexArtworkReader;
 use App\Plex\PlexBackgroundWriter;
+use App\Plex\PlexClient;
 use App\Plex\PlexException;
 use App\Plex\PlexFailureMessage;
 use App\Plex\PlexMediaType;
+use App\Plex\PlexPosterWriter;
 use App\Plex\Poster\PlexPosterCandidate;
+use App\Plex\Poster\PlexPosterList;
+use App\Plex\Poster\PlexPosterListing;
 use App\Plex\Poster\PlexPosterOutcome;
 use App\Plex\Poster\PlexPosterService;
 use App\Plex\SignedImagePath;
@@ -21,6 +26,7 @@ use App\Poster\Edit\ChangePosterService;
 use App\Poster\Poster;
 use App\Poster\PosterCategory;
 use App\Poster\PosterStorage;
+use App\Poster\Source\LandscapeSearch;
 use App\Poster\Source\MatchingSet;
 use App\Poster\Source\MatchingSetReview;
 use App\Poster\Source\MatchingSetRow;
@@ -54,6 +60,7 @@ final class ChangePosterController
         private readonly ChangePosterService $change,
         private readonly PlexItemRepository $items,
         private readonly PosterSource $source,
+        private readonly LandscapeSearch $landscapes,
         private readonly Flash $flash,
         private readonly LoggerInterface $logger,
         private readonly PlexFailureMessage $plexMessage,
@@ -64,6 +71,9 @@ final class ChangePosterController
         private readonly ServerProfile $server,
         private readonly LibraryExclusions $exclusions,
         private readonly PlexBackgroundWriter $backgrounds,
+        private readonly PlexArtworkReader $artwork,
+        private readonly PlexClient $plex,
+        private readonly PlexPosterWriter $thumbs,
     ) {
     }
 
@@ -81,14 +91,17 @@ final class ChangePosterController
                 throw UploadException::failed();
             }
             $pushed = $this->change->changeFromUploadedFile($category, $filename, $file);
-            $this->flashChanged($pushed);
+            $level = 'success';
+            $message = $this->changedMessage($pushed);
         } catch (UploadException $e) {
-            $this->flash->add('error', $this->plexMessage->for($e));
+            $level = 'error';
+            $message = $this->plexMessage->for($e);
         } catch (ExportException | PlexException $e) {
-            $this->flashChangedButNotPushed($e);
+            $level = 'warning';
+            $message = $this->notPushedMessage($e);
         }
 
-        return $this->back($response, $category);
+        return $this->changeResponse($request, $response, $category, $level, $message);
     }
 
     /** @param array<string, string> $args */
@@ -103,25 +116,129 @@ final class ChangePosterController
 
         $body = (array) $request->getParsedBody();
         $image = $request->getUploadedFiles()['poster'] ?? $body['url'] ?? null;
+        $thumbnail = ($body['art'] ?? '') === 'thumbnail';
+        $name = $thumbnail ? 'Episode thumbnail' : 'Background';
         try {
-            if (!$image instanceof UploadedFileInterface && !is_string($image)) {
+            $target = $this->artTarget($item, $body);
+            $key = $target['key'];
+            if (isset($body['token'])) {
+                $path = is_string($body['token']) ? $this->signedPaths->pathFor($body['token']) : null;
+                if ($path === null || $this->artList($target)->withPath($path) === null) {
+                    throw UploadException::failed();
+                }
+                $bytes = $this->plex->imageAt($path);
+                if ($bytes === '') {
+                    throw UploadException::failed();
+                }
+            } elseif ($image instanceof UploadedFileInterface || is_string($image)) {
+                $bytes = $this->change->backgroundBytes($image);
+            } else {
                 throw UploadException::failed();
             }
-            $this->backgrounds->uploadBackground($item->ratingKey, $this->change->backgroundBytes($image));
+            if ($thumbnail) {
+                $this->thumbs->uploadPoster($key, $bytes);
+            } else {
+                $this->backgrounds->uploadBackground($key, $bytes);
+            }
         } catch (UploadException | PlexException $e) {
             return $this->json($response, ['status' => 'failed', 'message' => $this->plexMessage->for($e)]);
         }
-
         try {
-            $this->backgrounds->lockBackground($item->ratingKey);
+            if ($thumbnail) {
+                $this->thumbs->lockPoster($key);
+            } else {
+                $this->backgrounds->lockBackground($key);
+            }
         } catch (PlexException) {
             return $this->json($response, [
                 'status' => 'unlocked',
-                'message' => 'Background uploaded, but Plex could not lock it against future refreshes.',
+                'message' => $name . ' uploaded, but Plex could not lock it against future refreshes.',
             ]);
         }
 
-        return $this->json($response, ['status' => 'changed', 'message' => 'Background updated in Plex.']);
+        return $this->json($response, ['status' => 'changed', 'message' => $name . ' updated in Plex.']);
+    }
+
+    /** @param array<string,string> $args */
+    public function episodes(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $category = $this->requireCategory($request, $args);
+        $filename = $request->getQueryParams()['filename'] ?? null;
+        $item = is_string($filename) ? $this->items->findByFilename($category->value, $filename) : null;
+        if ($item === null || $item->mediaType !== 'season' || $this->exclusions->isExcluded($item->libraryTitle)) {
+            return $this->json($response, ['episodes' => [], 'error' => 'This season is unavailable.']);
+        }
+        try {
+            return $this->json($response, ['episodes' => $this->artwork->episodes($item->ratingKey)]);
+        } catch (PlexException $e) {
+            return $this->json($response, ['episodes' => [], 'error' => $this->plexMessage->for($e)]);
+        }
+    }
+
+    /**
+     * Resolve the episode against the active server again on every read and write.
+     *
+     * @param array<array-key,mixed> $input
+     * @return array{key:string, thumbnail:bool, number:?int}
+     */
+    private function artTarget(?PlexItemRecord $item, array $input): array
+    {
+        $art = $input['art'] ?? 'background';
+        if ($item === null || $this->exclusions->isExcluded($item->libraryTitle)
+            || !in_array($item->mediaType, ['movie', 'show', 'season'], true)
+            || !in_array($art, ['background', 'thumbnail'], true)) {
+            throw UploadException::failed();
+        }
+        if (!array_key_exists('episode', $input) && $art === 'background') {
+            return ['key' => $item->ratingKey, 'thumbnail' => false, 'number' => null];
+        }
+        if ($item->mediaType === 'season' && is_string($input['episode'] ?? null)) {
+            foreach ($this->artwork->episodes($item->ratingKey) as $episode) {
+                if ($episode['key'] === $input['episode']) {
+                    return ['key' => $episode['key'], 'thumbnail' => $art === 'thumbnail', 'number' => $episode['number']];
+                }
+            }
+        }
+
+        throw UploadException::failed();
+    }
+
+    /** @param array{key:string, thumbnail:bool, number:?int} $target */
+    private function artList(array $target): PlexPosterList
+    {
+        return $target['thumbnail'] ? $this->plex->itemPosters($target['key']) : $this->artwork->itemArt($target['key']);
+    }
+
+    /** @param array<string,string> $args */
+    public function seriesItems(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $category = $this->requireCategory($request, $args);
+        $filename = $request->getQueryParams()['filename'] ?? null;
+        $item = is_string($filename) ? $this->items->findByFilename($category->value, $filename) : null;
+        $show = $item === null ? null : $this->seriesFor($item);
+        if ($show === null) {
+            return $this->json($response, ['rows' => [], 'error' => 'Import the series and its seasons first.']);
+        }
+        $seasons = $this->items->findBySetKey($show->ratingKey);
+        usort($seasons, static fn (PlexItemRecord $a, PlexItemRecord $b): int => $a->seasonNumber <=> $b->seasonNumber);
+        $rows = [];
+        foreach ([$show, ...$seasons] as $entry) {
+            if ($entry !== $show && ($entry->mediaType !== 'season' || $entry->libraryTitle !== $show->libraryTitle)) {
+                continue;
+            }
+            $poster = $this->posterOf($entry);
+            if ($poster !== null) {
+                $rows[] = [
+                    'category' => $entry->category,
+                    'filename' => $entry->filename,
+                    'title' => $this->titleOf($entry),
+                    'type' => $poster->category->badgeLabel(),
+                    'current' => $this->server->prefix . $poster->url(),
+                ];
+            }
+        }
+
+        return $this->json($response, ['rows' => $rows]);
     }
 
     /**
@@ -152,6 +269,12 @@ final class ChangePosterController
             $message = $this->notPushedMessage($e);
         }
 
+        return $this->changeResponse($request, $response, $category, $level, $message);
+    }
+
+    /** @param 'success'|'warning'|'error' $level */
+    private function changeResponse(ServerRequestInterface $request, ResponseInterface $response, PosterCategory $category, string $level, string $message): ResponseInterface
+    {
         if (str_contains($request->getHeaderLine('Accept'), 'application/json')) {
             return $this->json($response, [
                 'status' => match ($level) {
@@ -219,7 +342,16 @@ final class ChangePosterController
         $params = $request->getQueryParams();
         $filename = isset($params['filename']) && is_string($params['filename']) ? $params['filename'] : '';
 
-        $listing = $this->plexPosters->forPoster($category, $filename);
+        if (isset($params['art'])) {
+            try {
+                $item = $this->items->findByFilename($category->value, $filename);
+                $listing = PlexPosterListing::of($this->artList($this->artTarget($item, $params)));
+            } catch (PlexException | UploadException) {
+                $listing = PlexPosterListing::failed(PlexPosterOutcome::Unavailable);
+            }
+        } else {
+            $listing = $this->plexPosters->forPoster($category, $filename);
+        }
 
         return $this->json($response, [
             'uploaded' => $this->candidates($listing->uploaded()),
@@ -251,20 +383,21 @@ final class ChangePosterController
         if ($path === null) {
             // The only way here is a token this application did not sign, so
             // there is nothing to explain to the user beyond the refusal.
-            $this->flash->add('error', 'That poster could not be applied.');
-
-            return $this->back($response, $category);
+            return $this->changeResponse($request, $response, $category, 'error', 'That poster could not be applied.');
         }
 
         try {
-            $this->flashChanged($this->change->changeFromPlexPath($category, $filename, $path));
+            $level = 'success';
+            $message = $this->changedMessage($this->change->changeFromPlexPath($category, $filename, $path));
         } catch (UploadException $e) {
-            $this->flash->add('error', $this->plexMessage->for($e));
+            $level = 'error';
+            $message = $this->plexMessage->for($e);
         } catch (ExportException | PlexException $e) {
-            $this->flashChangedButNotPushed($e);
+            $level = 'warning';
+            $message = $this->notPushedMessage($e);
         }
 
-        return $this->back($response, $category);
+        return $this->changeResponse($request, $response, $category, $level, $message);
     }
 
     /**
@@ -353,7 +486,8 @@ final class ChangePosterController
             ]);
         }
 
-        $series = ($params['series'] ?? null) === '1';
+        $landscape = isset($params['art']);
+        $series = !$landscape && ($params['series'] ?? null) === '1';
         if ($series) {
             $record = $this->seriesFor($record);
             if ($record === null) {
@@ -374,9 +508,26 @@ final class ChangePosterController
             tmdbId: $record->tmdbId,
         );
 
-        $result = $this->source->find($query);
-
-        $this->correctStaleTmdbId($record, $query, $result);
+        if ($landscape) {
+            try {
+                $target = $this->artTarget($record, $params);
+                $images = $this->landscapes->find($record, $target['number']);
+                if ($images === []) {
+                    foreach ($this->artList($target)->offered() as $candidate) {
+                        $images[] = new PosterCandidate($candidate->path, $candidate->thumbPath);
+                    }
+                }
+            } catch (PlexException | UploadException) {
+                return $this->json($response, ['sections' => [], 'error' => 'Could not load artwork for this item.']);
+            }
+            if ($images === []) {
+                return $this->json($response, ['sections' => [], 'error' => 'No online images found. Try Plex Posters, a file or a URL.']);
+            }
+            $result = PosterSearchResult::found($images);
+        } else {
+            $result = $this->source->find($query);
+            $this->correctStaleTmdbId($record, $query, $result);
+        }
 
         // Sections rather than a flat list, each already labelled: the page
         // renders whatever it is handed, in the order handed, and never learns a
@@ -399,7 +550,7 @@ final class ChangePosterController
         // service licensed this way a client release rather than a server one —
         // and withholding the slug is what makes writing that check take a
         // payload change first, rather than a one-line edit in a template.
-        $offerFilmSets = $type === PlexMediaType::Movie
+        $offerFilmSets = !$landscape && $type === PlexMediaType::Movie
             && $this->matchingSet->hasOtherCopies($record, $result->correctedTmdbId ?? $record->tmdbId);
         $sections = array_map(
             static fn (PosterSection $s): array => [
@@ -688,10 +839,6 @@ final class ChangePosterController
         return $response->withHeader('Content-Type', 'application/json');
     }
 
-    private function flashChanged(bool $pushed): void
-    {
-        $this->flash->add('success', $this->changedMessage($pushed));
-    }
 
     private function changedMessage(bool $pushed): string
     {
@@ -710,10 +857,6 @@ final class ChangePosterController
      * carries the underlying reason, which is the part that tells the user
      * whether to fix Plex or delete an orphan.
      */
-    private function flashChangedButNotPushed(Throwable $e): void
-    {
-        $this->flash->add('warning', $this->notPushedMessage($e));
-    }
 
     private function notPushedMessage(Throwable $e): string
     {

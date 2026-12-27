@@ -11,7 +11,7 @@ use DateTimeImmutable;
  *
  * The container's crontab is now a fixed hourly tick that knows nothing about
  * the schedule. This is what the schedule became: the day is divided into slots
- * of the configured interval, anchored at local midnight, and a run is due when
+ * of the configured interval, anchored at the chosen local hour, and a run is due when
  * the current slot has not been completed.
  *
  * Slots rather than "has an interval elapsed since the last run" is the whole
@@ -22,7 +22,7 @@ use DateTimeImmutable;
  * midnight, `6h` is 00:00/06:00/12:00/18:00 — which is what an install upgrading
  * into this already had.
  *
- * Anchoring is at *local* midnight because that is what a crontab does, and the
+ * The anchor uses *local* time because that is what a crontab does, and the
  * container's timezone is the one the user set. Both `crond` and PHP read the
  * same `TZ`.
  *
@@ -46,6 +46,7 @@ final class AutoImportSchedule
 
     public function __construct(
         private readonly AutoImportInterval $interval,
+        private readonly int $hour = 0,
     ) {
     }
 
@@ -66,7 +67,13 @@ final class AutoImportSchedule
      */
     public function slotFor(DateTimeImmutable $now): int
     {
-        $slotIndex = intdiv((int) $now->format('G'), $this->interval->hours());
+        $hours = $this->interval->hours();
+        $elapsed = (int) $now->format('G') - ($this->hour % $hours);
+        if ($elapsed < 0) {
+            $now = $now->modify('-1 day');
+            $elapsed += 24;
+        }
+        $slotIndex = intdiv($elapsed, $hours);
 
         return ((int) $now->format('Ymd')) * 100 + $slotIndex;
     }
@@ -81,7 +88,7 @@ final class AutoImportSchedule
     public function isDue(DateTimeImmutable $now, ?int $lastCompletedSlot): bool
     {
         if ($lastCompletedSlot === null) {
-            return true;
+            return (int) $now->format('G') >= $this->hour % $this->interval->hours();
         }
 
         return $this->slotFor($now) > $lastCompletedSlot;

@@ -382,20 +382,14 @@ final class DesignTokenContractTest extends TestCase
         );
     }
 
-    /**
-     * The one constraint on the card lift that is not a matter of taste: a card
-     * that changed its own box would push every card after it in the row, and on
-     * a grid that reflows into the next row. `transform` and `box-shadow` are the
-     * only two properties that cannot do that.
-     */
-    public function testTheCardLiftCannotReflowTheGrid(): void
+    public function testCardHoverDoesNotMoveTheGrid(): void
     {
         $matched = preg_match(
             '/\.card__frame:hover,\s*\.card__frame:focus-within\s*\{([^{}]*)\}/',
             $this->declarations(),
             $m,
         );
-        self::assertSame(1, $matched, 'The poster card lift must remain findable.');
+        self::assertSame(1, $matched, 'The poster card hover rule must remain findable.');
 
         $properties = [];
         foreach (explode(';', $m[1]) as $declaration) {
@@ -405,13 +399,7 @@ final class DesignTokenContractTest extends TestCase
             }
         }
 
-        self::assertContains('transform', $properties, 'The lift is a transform or it is not a lift.');
-        self::assertSame(
-            [],
-            array_diff($properties, ['transform', 'box-shadow']),
-            'Only transform and box-shadow stay out of layout. Anything else here '
-            . 'moves the cards beside it and reflows the grid.',
-        );
+        self::assertSame(['box-shadow'], $properties, 'Highlight the frame without moving the poster.');
 
         // Scoped to devices that hover, like the overlay it arrives with: on touch
         // the hover state sticks after a tap and strands a card lifted.

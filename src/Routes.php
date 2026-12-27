@@ -60,6 +60,8 @@ function registerRoutes(App $app): void
     $app->post('/library/{category}/fetch-from-plex', [ChangePosterController::class, 'fetchFromPlex']);
     $app->get('/library/{category}/find-posters', [ChangePosterController::class, 'findPosters']);
     $app->get('/library/{category}/matching-set', [ChangePosterController::class, 'matchingSet']);
+    $app->get('/library/{category}/episodes', [ChangePosterController::class, 'episodes']);
+    $app->get('/library/{category}/series-items', [ChangePosterController::class, 'seriesItems']);
     $app->get('/library/{category}/plex-posters', [ChangePosterController::class, 'plexPosters']);
     $app->post('/library/{category}/change/plex-poster', [ChangePosterController::class, 'usePlexPoster']);
     $app->post('/library/{category}/delete', [PosterController::class, 'delete']);

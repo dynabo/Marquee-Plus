@@ -187,26 +187,18 @@
        or URL the user had just picked along with it. Ordering cannot fix that;
        only the guard can. #}
     <div class="modal" x-show="change.open" x-cloak {{ tx.dialog() }}
+         x-init="$watch('change.open', open => { if (!open) resetArtwork() })"
          @keydown.escape.window="if (!confirm.open && !preview.open && !matching.open) change.open = false" style="display:none">
         <div class="modal__backdrop" @click="change.open = false"></div>
-        {# The width is a property of the tab, not of the poster. On Plex Posters for
-           a poster with no Plex item that means a wide dialog around one sentence,
-           which looks like an oversight and is not: making it depend on the poster
-           would trade a strip that keeps its shape for a panel that does not, and
-           the dialog would resize as the user moved between an unlinked poster and a
-           linked one. Same argument as the tab itself, one level up. #}
-        {# `tabindex="-1"` on every dialog panel: the focus manager moves focus
-           here on open, so the panel's own name is announced and the user tabs
-           forward through its contents in order. Negative, so it takes focus
-           programmatically without joining the tab order itself. #}
-        <div class="modal__panel" :class="(change.tab === 'find' || change.tab === 'plex') ? 'modal__panel--wide' : ''"
-             role="dialog" aria-modal="true" :aria-label="change.mode === 'background' ? 'Change background' : change.mode === 'series' ? 'Series sets' : 'Change poster'" tabindex="-1">
+        {# Reserve the same space across source tabs while results load. #}
+        <div class="modal__panel modal__panel--wide artwork-editor" :class="change.mode === 'background' ? 'artwork-wide' : ''"
+             role="dialog" aria-modal="true" :aria-label="change.mode === 'background' ? (artKind === 'thumbnail' ? 'Change thumbnail' : 'Change background') : change.mode === 'series' ? 'Series sets' : 'Change poster'" tabindex="-1">
             {# Grab handle: hidden on desktop, the drag-to-dismiss target on a
                phone. A real element rather than a pseudo-element so touch can
                actually target it — see _overlays.html.twig. #}
             <div class="sheet__grip"><span class="sheet__handle"></span></div>
             <div class="modal__head">
-                <h2 x-text="change.mode === 'background' ? 'Change background' : change.mode === 'series' ? 'Series sets' : 'Change poster'">Change poster</h2>
+                <h2 x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? 'Change thumbnail' : 'Change background') : change.mode === 'series' ? 'Series sets' : 'Change poster'">Change poster</h2>
                 <button type="button" class="modal__close" @click="change.open = false" aria-label="Close">&times;</button>
             </div>
             <div class="modal__body">
@@ -220,8 +212,7 @@
                     <button type="button" class="btn btn--small" :aria-pressed="change.mode === 'background'"
                             @click="artworkMode('background')">Background</button>
                 </div>
-                <p class="stats" x-show="change.mode === 'background'">Use a landscape image (16:9 recommended). Only the selected item on the current Plex server will change.</p>
-                <div class="modal__tabs" x-show="change.mode !== 'series'">
+                <div class="modal__tabs">
                     <button type="button" :class="change.tab === 'upload' ? 'is-active' : ''" @click="change.tab = 'upload'">Upload</button>
                     <button type="button" :class="change.tab === 'url' ? 'is-active' : ''" @click="change.tab = 'url'">From URL</button>
                     {# Shown for every poster, and openable for every poster, so the strip
@@ -242,10 +233,41 @@
                        poster is a call to Plex — not a change of tab. loadPlexPosters()
                        repeats the check at the point the request is made; see the note
                        there for why both. #}
-                    <button type="button" x-show="change.mode === 'poster'" :class="change.tab === 'plex' ? 'is-active' : ''"
+                    <button type="button" :class="change.tab === 'plex' ? 'is-active' : ''"
                             @click="change.tab = 'plex'; if (change.linked && !plexPosters.uploaded.length && !plexPosters.available.length && !plexPosters.loading) loadPlexPosters()">Plex Posters</button>
-                    <button type="button" x-show="change.mode === 'poster'" :class="change.tab === 'find' ? 'is-active' : ''"
+                    <button type="button" :class="change.tab === 'find' ? 'is-active' : ''"
                             @click="change.tab = 'find'; if (!finder.sections.length && !finder.loading) findPosters()">Find Posters</button>
+                </div>
+
+                <div x-show="change.mode === 'background'">
+                    <div class="art-target" x-show="change.category === 'tv-seasons'">
+                        <select aria-label="Season or episode" class="input select"
+                                @change="episode = $el.value; artKind = 'background'; refreshTarget()">
+                            <option value="" :selected="!episode">Season background</option>
+                            <template x-for="ep in episodes" :key="ep.key">
+                                <option :value="ep.key" :selected="episode === ep.key" x-text="'E' + ep.number + ' · ' + ep.title"></option>
+                            </template>
+                        </select>
+                        <select aria-label="Episode image" class="input select" x-show="episode"
+                                :value="artKind" @change="artKind = $el.value; refreshTarget()">
+                            <option value="background">Background</option>
+                            <option value="thumbnail">Thumbnail</option>
+                        </select>
+                    </div>
+                    <p class="stats" x-text="artNotice || 'Landscape image (16:9). Only the selected item on this Plex server will change.'"></p>
+                </div>
+                <div x-show="change.mode === 'series' && change.tab !== 'find'">
+                    <p class="stats" x-show="artNotice" x-text="artNotice"></p>
+                    <div class="art-target" x-show="seriesRows.length">
+                        <select aria-label="Poster in set" class="input select" @change="seriesIndex = Number($el.value); refreshTarget()">
+                            <template x-for="(row, index) in seriesRows" :key="row.category + '/' + row.filename">
+                                <option :value="index" :selected="index === seriesIndex"
+                                        x-text="(row.url ? '✓ ' : '') + row.type + ' · ' + row.title"></option>
+                            </template>
+                        </select>
+                        <button type="button" class="btn" :disabled="!customRows().length"
+                                @click="reviewSeries()" x-text="'Review set (' + customRows().length + ')'"></button>
+                    </div>
                 </div>
 
                 {# Neither tab changes anything on its own: it hands the image to the
@@ -254,18 +276,20 @@
                    js-mutate forms and raise no confirm dialog; applyPreview() posts
                    them. They stay <form>s so `required` and type="url" still gate the
                    action and Enter still submits the URL field. #}
-                <form class="form" x-show="change.tab === 'upload'" @submit.prevent="openUploadPreview()">
-                    <label for="change-file">Image file (JPG, PNG, or WebP)</label>
-                    <input id="change-file" x-ref="changeFile" type="file" name="poster" accept="image/jpeg,image/png,image/webp" required>
-                    <button type="submit" class="btn btn--accent" x-text="change.mode === 'background' ? 'Preview background' : 'Upload poster'">Upload poster</button>
-                </form>
+                <div x-show="change.mode !== 'series' || seriesRows.length">
+                    <form class="form" x-show="change.tab === 'upload'" @submit.prevent="openUploadPreview()">
+                        <label for="change-file">Image file (JPG, PNG, or WebP)</label>
+                        <input id="change-file" x-ref="changeFile" type="file" name="poster" accept="image/jpeg,image/png,image/webp" required>
+                        <button type="submit" class="btn btn--accent" x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? 'Preview thumbnail' : 'Preview background') : 'Upload poster'">Upload poster</button>
+                    </form>
 
-                <form class="form" x-show="change.tab === 'url'" @submit.prevent="openUrlPreview()">
-                    <label for="change-url">Image URL</label>
-                    <input id="change-url" x-ref="changeUrl" type="url" name="url" placeholder="https://…" required>
-                    <button type="submit" class="btn btn--accent" x-text="change.mode === 'background' ? 'Preview background' : 'Fetch poster'">Fetch poster</button>
-                </form>
+                    <form class="form" x-show="change.tab === 'url'" @submit.prevent="openUrlPreview()">
+                        <label for="change-url">Image URL</label>
+                        <input id="change-url" x-ref="changeUrl" type="url" name="url" placeholder="https://…" required>
+                        <button type="submit" class="btn btn--accent" x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? 'Preview thumbnail' : 'Preview background') : 'Fetch poster'">Fetch poster</button>
+                    </form>
 
+                </div>
                 {# What the Plex server already holds for this item. Two groups, uploads
                    first: Plex never prunes a poster, so an item edited over a year
                    accumulates a long tail, and the uploads are the user's own history —
@@ -291,7 +315,7 @@
                     <p class="stats" x-show="change.linked && plexPosters.loading">Reading posters from Plex…</p>
                     <p class="alert" x-show="change.linked && plexPosters.error && !plexPosters.loading" x-text="plexPosters.error"></p>
                     <p class="stats" x-show="change.linked && !plexPosters.loading && !plexPosters.error && (plexPosters.uploaded.length || plexPosters.available.length)">
-                        Tap a poster to preview it.
+                        <span x-text="change.mode === 'background' ? 'Tap an image to preview it.' : 'Tap a poster to preview it.'">Tap a poster to preview it.</span>
                     </p>
                     <div class="poster-groups" x-show="change.linked && !plexPosters.loading && !plexPosters.error">
                         {{ _self.plex_group('Uploaded to Plex', 'plexPosters.uploaded') }}
@@ -306,7 +330,7 @@
                     <p class="stats" x-show="change.mode === 'series' && !finder.loading && !finder.error"
                        x-text="finder.sections.length ? 'Choose a set to compare the series poster and each available season.' : 'No series sets found. Try Find Posters under Single poster.'"></p>
                     <p class="stats" x-show="change.mode !== 'series' && !finder.loading && !finder.error && finder.sections.length">
-                        Tap a poster to preview it.
+                        <span x-text="change.mode === 'background' ? 'Tap an image to preview it.' : 'Tap a poster to preview it.'">Tap a poster to preview it.</span>
                     </p>
                     {# One section per service that supplied a candidate, in the order
                        the server sent them — which is fixed, so the tab has the same
@@ -428,7 +452,7 @@
        aria-disabled controls in the bar below were unreachable by keyboard: the
        manager had no way to know there was a dialog here to move focus into. #}
     <div class="viewer viewer--preview" x-show="preview.open" x-cloak
-         role="dialog" aria-modal="true" :aria-label="change.mode === 'background' ? 'Preview background' : 'Preview poster'" tabindex="-1"
+         role="dialog" aria-modal="true" :aria-label="change.mode === 'background' ? (artKind === 'thumbnail' ? 'Preview thumbnail' : 'Preview background') : 'Preview poster'" tabindex="-1"
          @click.self="closePreview()"
          @keydown.escape.window="if (!matching.open) closePreview()" style="display:none">
         {# The stage now covers the space beside the image, so it has to close the
@@ -477,8 +501,8 @@
                    x-text="preview.service ? 'View on ' + preview.service : 'View source page'"></a>
             </div>
             <div class="viewer__actions" x-show="!preview.confirming" :class="preview.set ? 'viewer__actions--three' : ''">
-                <button type="button" class="btn btn--accent" @click="preview.confirming = true"
-                        x-text="change.mode === 'background' ? 'Use this background' : 'Use this poster'">Use this poster</button>
+                <button type="button" class="btn btn--accent" @click="change.mode === 'series' ? addToSeries() : preview.confirming = true"
+                        x-text="change.mode === 'series' ? 'Add to set' : change.mode === 'background' ? (artKind === 'thumbnail' ? 'Use this thumbnail' : 'Use this background') : 'Use this poster'">Use this poster</button>
                 {# Offered whenever the poster arrived with a set, and for no other
                    reason. The server leaves out a set not worth opening; which
                    service sent it is not known here and is not the question. #}
@@ -503,10 +527,10 @@
                dismiss the confirm bar out from under a change already in flight. #}
             <div class="viewer__actions" x-show="preview.confirming" x-cloak>
                 <template x-if="change.mode !== 'background'"><span class="viewer__ask">Change the poster to this one?</span></template>
-                <span class="viewer__ask" x-show="change.mode === 'background'">Change this background in Plex?</span>
+                <span class="viewer__ask" x-show="change.mode === 'background'" x-text="artKind === 'thumbnail' ? 'Change this episode thumbnail in Plex?' : 'Change this background in Plex?'"></span>
                 <button type="button" class="btn btn--accent" @click="applyPreview()"
                         :aria-disabled="preview.applying ? 'true' : 'false'"
-                        x-text="change.mode === 'background' ? 'Change background' : 'Change poster'">Change poster</button>
+                        x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? 'Change thumbnail' : 'Change background') : 'Change poster'">Change poster</button>
                 <button type="button" class="btn" @click="if (!preview.applying) preview.confirming = false"
                         :aria-disabled="preview.applying ? 'true' : 'false'">Cancel</button>
             </div>
@@ -521,8 +545,8 @@
         <div class="overlay" x-show="preview.applying" x-cloak style="display:none">
             <div class="overlay__box">
                 <div class="spinner"></div>
-                <p><strong x-text="change.mode === 'background' ? 'Changing background…' : 'Changing poster…'">Changing poster&hellip;</strong></p>
-                <p class="stats" x-text="change.mode === 'background' ? 'Sending the background to Plex. Please keep this page open.' : 'Fetching the poster and sending it to Plex. Please keep this page open.'"></p>
+                <p><strong x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? 'Changing thumbnail…' : 'Changing background…') : 'Changing poster…'">Changing poster&hellip;</strong></p>
+                <p class="stats" x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? 'Sending the thumbnail to Plex.' : 'Sending the background to Plex. Please keep this page open.') : 'Fetching the poster and sending it to Plex. Please keep this page open.'"></p>
             </div>
         </div>
     </div>

@@ -16,7 +16,7 @@ use SimpleXMLElement;
 /**
  * Talks to a Plex Media Server over its XML HTTP API.
  */
-final class HttpPlexClient implements PlexClient, PlexPosterWriter, PlexBackgroundWriter
+final class HttpPlexClient implements PlexClient, PlexPosterWriter, PlexBackgroundWriter, PlexArtworkReader
 {
     public function __construct(
         private readonly ClientInterface $http,
@@ -273,6 +273,28 @@ final class HttpPlexClient implements PlexClient, PlexPosterWriter, PlexBackgrou
         return PlexPosterList::fromXml(
             $this->get(sprintf('/library/metadata/%s/posters', rawurlencode($ratingKey)))
         );
+    }
+
+    public function episodes(string $season): array
+    {
+        $xml = $this->get('/library/metadata/' . rawurlencode($season) . '/children');
+        $episodes = [];
+        foreach ($xml->Video as $video) {
+            $key = (string) $video['ratingKey'];
+            $number = $this->countAttr($video, 'index');
+            if ((string) $video['type'] !== 'episode' || $number === null || !ctype_digit($key)
+                || (isset($video['parentRatingKey']) && (string) $video['parentRatingKey'] !== $season)) {
+                continue;
+            }
+            $episodes[] = ['key' => $key, 'number' => $number, 'title' => (string) $video['title']];
+        }
+
+        return $episodes;
+    }
+
+    public function itemArt(string $key): PlexPosterList
+    {
+        return PlexPosterList::fromXml($this->get('/library/metadata/' . rawurlencode($key) . '/arts'));
     }
 
     public function imageAt(string $path): string

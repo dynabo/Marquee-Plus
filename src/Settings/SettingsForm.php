@@ -55,6 +55,7 @@ final class SettingsForm
     public const FIELD_WALL_SHOW = 'wall_show';
 
     public const FIELD_AUTO_IMPORT = 'auto_import';
+    public const FIELD_AUTO_IMPORT_HOUR = 'auto_import_hour';
     public const FIELD_AUTO_IMPORT_INTERVAL = 'auto_import_interval';
     public const FIELD_AUTO_IMPORT_MOVIES = 'auto_import_movies';
     public const FIELD_AUTO_IMPORT_SHOWS = 'auto_import_shows';
@@ -136,6 +137,7 @@ final class SettingsForm
             ),
             self::FIELD_UPDATE_CHECK => $this->store->bool(SettingKey::UpdateCheckEnabled),
             self::FIELD_EXCLUDED => $this->store->list(SettingKey::ExcludedLibraries),
+            self::FIELD_AUTO_IMPORT_HOUR => (string) $this->store->int(SettingKey::AutoImportHour),
             self::FIELD_AUTO_IMPORT => $this->store->bool(SettingKey::AutoImportEnabled),
             self::FIELD_AUTO_IMPORT_INTERVAL => $this->storedInterval()->value,
             self::FIELD_AUTO_IMPORT_MOVIES => $this->store->bool(SettingKey::AutoImportMovies),
@@ -202,6 +204,13 @@ final class SettingsForm
         // Refused rather than defaulted, for the same reason the sort order is:
         // storing something other than what was submitted is what this screen
         // exists to stop.
+        $hour = array_key_exists(self::FIELD_AUTO_IMPORT_HOUR, $body)
+            ? self::string($body, self::FIELD_AUTO_IMPORT_HOUR)
+            : (string) $this->store->int(SettingKey::AutoImportHour);
+        if (!ctype_digit($hour) || (int) $hour > 23) {
+            $errors[self::FIELD_AUTO_IMPORT_HOUR] = 'Choose an hour from 00 to 23.';
+        }
+
         $intervalSlug = self::string($body, self::FIELD_AUTO_IMPORT_INTERVAL);
         $interval = AutoImportInterval::fromSlug($intervalSlug);
         if ($interval === null) {
@@ -224,6 +233,7 @@ final class SettingsForm
             self::FIELD_EXCLUDED => $checked,
             self::FIELD_AUTO_IMPORT => self::checked($body, self::FIELD_AUTO_IMPORT),
             self::FIELD_AUTO_IMPORT_INTERVAL => $intervalSlug,
+            self::FIELD_AUTO_IMPORT_HOUR => $hour,
             self::FIELD_AUTO_IMPORT_MOVIES => self::checked($body, self::FIELD_AUTO_IMPORT_MOVIES),
             self::FIELD_AUTO_IMPORT_SHOWS => self::checked($body, self::FIELD_AUTO_IMPORT_SHOWS),
             self::FIELD_AUTO_IMPORT_SEASONS => self::checked($body, self::FIELD_AUTO_IMPORT_SEASONS),
@@ -256,6 +266,7 @@ final class SettingsForm
             ),
             SettingKey::AutoImportEnabled->value => self::checked($body, self::FIELD_AUTO_IMPORT),
             SettingKey::AutoImportSchedule->value => $interval->value,
+            SettingKey::AutoImportHour->value => (int) $hour,
             SettingKey::AutoImportMovies->value => self::checked($body, self::FIELD_AUTO_IMPORT_MOVIES),
             SettingKey::AutoImportShows->value => self::checked($body, self::FIELD_AUTO_IMPORT_SHOWS),
             SettingKey::AutoImportSeasons->value => self::checked($body, self::FIELD_AUTO_IMPORT_SEASONS),

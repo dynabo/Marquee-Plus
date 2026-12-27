@@ -8,9 +8,13 @@ use App\Auth\CsrfMiddleware;
 use App\Database\Database;
 use App\Database\PlexItemRecord;
 use App\Database\PlexItemRepository;
+use App\Plex\PlexArtworkReader;
 use App\Plex\PlexBackgroundWriter;
+use App\Plex\PlexClient;
 use App\Plex\PlexException;
 use App\Plex\PlexMediaType;
+use App\Plex\PlexPosterWriter;
+use App\Plex\Poster\PlexPosterList;
 use App\Poster\Source\PosterCandidate;
 use App\Poster\Source\PosterSearchResult;
 use App\Poster\Source\PosterSet;
@@ -26,6 +30,7 @@ use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\UploadedFile;
 use PHPUnit\Framework\Attributes\TestWith;
+use SimpleXMLElement;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
 final class SeriesArtworkTest extends AppTestCase
@@ -151,5 +156,86 @@ final class SeriesArtworkTest extends AppTestCase
         ]);
         $response = $this->postForm($app, self::BACKGROUND, ['filename' => $file, 'url' => self::URL]);
         self::assertStringContainsString('"failed"', (string) $response->getBody());
+    }
+
+    public function testManualSeriesIncludesShowAndSpecials(): void
+    {
+        $app = $this->makeSignedInApp($this->env());
+        $response = $this->get($app, '/library/tv-seasons/series-items?filename=s0.png');
+        /** @var array{rows:list<array{filename:string}>} $data */
+        $data = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame(['show.png', 's0.png'], array_column($data['rows'], 'filename'));
+    }
+
+    #[TestWith(['thumbnail'])]
+    #[TestWith(['background'])]
+    public function testEpisodeTargetAndLockAreIndependent(string $art): void
+    {
+        $reader = $this->createMock(PlexArtworkReader::class);
+        $reader->method('episodes')->with('21')->willReturn([['key' => '34', 'number' => 1, 'title' => 'Pilot']]);
+        $thumbs = $this->createMock(PlexPosterWriter::class);
+        $backgrounds = $this->createMock(PlexBackgroundWriter::class);
+        $image = $this->pngBytes(16, 9);
+        $http = $this->createMock(ClientInterface::class);
+        $http->expects(self::once())->method('request')->willReturn(new Response(200, [], $image));
+        $thumbs->expects($art === 'thumbnail' ? self::once() : self::never())->method('uploadPoster')->with('34', $image);
+        $thumbs->expects($art === 'thumbnail' ? self::once() : self::never())->method('lockPoster')->with('34');
+        $backgrounds->expects($art === 'background' ? self::once() : self::never())->method('uploadBackground')->with('34', $image);
+        $backgrounds->expects($art === 'background' ? self::once() : self::never())->method('lockBackground')->with('34');
+        $app = $this->makeSignedInApp($this->env(), [
+            ClientInterface::class => static fn (): ClientInterface => $http,
+            PlexArtworkReader::class => static fn (): PlexArtworkReader => $reader,
+            PlexBackgroundWriter::class => static fn (): PlexBackgroundWriter => $backgrounds,
+            PlexPosterWriter::class => static fn (): PlexPosterWriter => $thumbs,
+        ]);
+        $episodes = $this->get($app, '/library/tv-seasons/episodes?filename=s0.png');
+        self::assertStringContainsString('Pilot', (string) $episodes->getBody());
+        $form = ['filename' => 's0.png', 'url' => self::URL, 'art' => $art];
+        $invalid = $this->postForm($app, self::BACKGROUND, $form + ['episode' => '999']);
+        self::assertStringContainsString('"status":"failed"', (string) $invalid->getBody());
+        $valid = $this->postForm($app, self::BACKGROUND, $form + ['episode' => '34']);
+        self::assertStringContainsString('"status":"changed"', (string) $valid->getBody());
+    }
+
+    public function testOnlySignedPlexArtForThisTargetCanBeApplied(): void
+    {
+        $reader = $this->createMock(PlexArtworkReader::class);
+        $reader->method('itemArt')->with('21')->willReturn(PlexPosterList::fromXml(new SimpleXMLElement(
+            '<MediaContainer><Photo key="/library/metadata/21/art/2" ratingKey="upload://image"/></MediaContainer>'
+        )));
+        $image = $this->pngBytes(16, 9);
+        $plex = $this->createMock(PlexClient::class);
+        $plex->expects(self::once())->method('imageAt')->with('/library/metadata/21/art/2')->willReturn($image);
+        $writer = $this->createMock(PlexBackgroundWriter::class);
+        $writer->expects(self::once())->method('uploadBackground')->with('21', $image);
+        $app = $this->makeSignedInApp($this->env(), [
+            PlexArtworkReader::class => static fn (): PlexArtworkReader => $reader,
+            PlexBackgroundWriter::class => static fn (): PlexBackgroundWriter => $writer,
+            PlexClient::class => static fn (): PlexClient => $plex,
+        ]);
+        $response = $this->get($app, '/library/tv-seasons/plex-posters?filename=s0.png&art=background');
+        /** @var array{uploaded:list<array{ref:string}>} $data */
+        $data = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        $args = ['filename' => 's0.png', 'art' => 'background'];
+        $bad = $this->postForm($app, self::BACKGROUND, $args + ['token' => 'bad']);
+        self::assertStringContainsString('"status":"failed"', (string) $bad->getBody());
+        $ok = $this->postForm($app, self::BACKGROUND, $args + ['token' => $data['uploaded'][0]['ref']]);
+        self::assertStringContainsString('"status":"changed"', (string) $ok->getBody());
+    }
+
+    public function testOnlineEpisodeSearchUsesTheSeasonAndEpisodeNumbers(): void
+    {
+        $reader = $this->createMock(PlexArtworkReader::class);
+        $reader->method('episodes')->with('21')->willReturn([['key' => '34', 'number' => 1, 'title' => 'Pilot']]);
+        $http = $this->createMock(ClientInterface::class);
+        $http->expects(self::once())->method('request')
+            ->with('GET', 'https://api.themoviedb.org/3/tv/42/season/0/episode/1/images')
+            ->willReturn(new Response(200, [], '{"stills":[{"file_path":"/a.jpg"}]}'));
+        $app = $this->makeSignedInApp($this->env() + ['TMDB_READ_TOKEN' => 'test'], [
+            PlexArtworkReader::class => static fn (): PlexArtworkReader => $reader,
+            ClientInterface::class => static fn (): ClientInterface => $http,
+        ]);
+        $response = $this->get($app, '/library/tv-seasons/find-posters?filename=s0.png&art=thumbnail&episode=34');
+        self::assertStringContainsString('https://image.tmdb.org/t/p/original/a.jpg', (string) $response->getBody());
     }
 }

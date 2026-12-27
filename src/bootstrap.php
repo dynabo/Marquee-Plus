@@ -26,6 +26,7 @@ use App\Plex\Connection\PlexPinClient;
 use App\Plex\Connection\ServerBadge;
 use App\Plex\HttpPlexClient;
 use App\Plex\Import\ImportService;
+use App\Plex\PlexArtworkReader;
 use App\Plex\PlexBackgroundWriter;
 use App\Plex\PlexClient;
 use App\Plex\PlexPosterWriter;
@@ -35,6 +36,7 @@ use App\Poster\Edit\PosterUrlFetcher;
 use App\Poster\Edit\PublicAddressPolicy;
 use App\Poster\FilesystemPosterStorage;
 use App\Poster\PosterStorage;
+use App\Poster\Source\LandscapeSearch;
 use App\Poster\Source\MarqueeApiPosterSource;
 use App\Poster\Source\PosterSource;
 use App\Poster\Wall\HiddenTitleStore;
@@ -159,6 +161,8 @@ function buildContainer(array $overrides = [], ?ServerProfile $server = null): C
             ),
         PosterStorage::class => static fn (AppConfig $app, PosterConfig $poster): PosterStorage
             => new FilesystemPosterStorage($app->postersDir, $poster->allowedExtensions),
+        LandscapeSearch::class => static fn (ClientInterface $http): LandscapeSearch
+            => new LandscapeSearch($http, Env::str('TMDB_READ_TOKEN', '')),
         PosterSource::class => static fn (ClientInterface $http, LoggerInterface $logger): PosterSource
             => new MarqueeApiPosterSource(
                 $http,
@@ -173,6 +177,7 @@ function buildContainer(array $overrides = [], ?ServerProfile $server = null): C
             LibraryExclusions $exclusions,
         ): HttpPlexClient => new HttpPlexClient($http, $plex, $exclusions),
         PlexClient::class => \DI\get(HttpPlexClient::class),
+        PlexArtworkReader::class => \DI\get(HttpPlexClient::class),
         PlexBackgroundWriter::class => \DI\get(HttpPlexClient::class),
         PlexPosterWriter::class => \DI\get(HttpPlexClient::class),
         // Named explicitly because autowiring skips optional constructor

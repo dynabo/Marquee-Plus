@@ -30,15 +30,19 @@ final class AutoImportConfig
         public readonly bool $importSeasons,
         public readonly bool $importCollections,
         public readonly AutoImportInterval $interval = AutoImportInterval::Daily,
-        // Last so existing positional constructions are unaffected. When on, a
+        // When on, a
         // scheduled run locks the posters it downloads, and only those.
         public readonly bool $lockImported = false,
+        public readonly int $hour = 0,
     ) {
     }
 
     public static function resolve(SettingsStore $store): self
     {
+        $hour = $store->int(SettingKey::AutoImportHour);
+
         return new self(
+            hour: $hour >= 0 && $hour < 24 ? $hour : 0,
             enabled: $store->bool(SettingKey::AutoImportEnabled),
             importMovies: $store->bool(SettingKey::AutoImportMovies),
             importShows: $store->bool(SettingKey::AutoImportShows),

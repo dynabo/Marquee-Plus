@@ -384,6 +384,10 @@
 
     // A matching set review with nothing in it, which is how it starts and what
     // closing it goes back to.
+    function releaseImage(url) {
+        URL.revokeObjectURL(url);
+    }
+
     function emptyMatching() {
         return {
             open: false,
@@ -531,6 +535,13 @@
             queued = false;
             var open = anyOverlayOpen();
             if (open === locked) { return; }
+            var root = document.documentElement;
+            if (open ? window.matchMedia('(pointer: fine)').matches && CSS.supports('scrollbar-gutter', 'stable')
+                     : root.classList.contains('is-desktop-locked')) {
+                root.classList.toggle('is-desktop-locked', open);
+                locked = open;
+                return;
+            }
             if (open) {
                 scrollY = window.scrollY;
                 // Pinning the body collapses the document's scroll height, which
@@ -539,7 +550,7 @@
                 // moment an overlay opens. Touch scrollbars overlay, so this is
                 // zero there — exactly where the pinning matters most.
                 var gutter = window.innerWidth - document.documentElement.clientWidth;
-                if (gutter > 0) { body.style.paddingRight = gutter + 'px'; }
+                if (gutter > 0 && !CSS.supports('scrollbar-gutter', 'stable')) { body.style.paddingRight = gutter + 'px'; }
                 body.style.top = '-' + scrollY + 'px';
                 document.documentElement.classList.add('is-overlay-open');
                 locked = true;
@@ -1826,19 +1837,95 @@
                     target.scrollTop = 0;
                 },
 
+                episodes: [],
+                episode: '',
+                artKind: 'background',
+                artNotice: '',
+                seriesRows: [],
+                seriesIndex: 0,
+                _targetsAsked: 0,
+                _plexAsked: 0,
+                resetArtwork: function () {
+                    this._targetsAsked++;
+                    this._finderAsked++;
+                    this._plexAsked++;
+                    this.episodes = [];
+                    this.episode = '';
+                    this.artKind = 'background';
+                    this.artNotice = '';
+                    this.seriesRows.forEach(function (row) {
+                        if (row.file) { releaseImage(row.url); }
+                    });
+                    this.seriesRows = [];
+                    this.seriesIndex = 0;
+                },
                 artworkMode: function (mode) {
                     if (mode === this.change.mode) { return; }
+                    this.resetArtwork();
                     this.change.mode = mode;
                     this.change.tab = mode === 'series' ? 'find' : 'upload';
+                    this.refreshTarget();
+                    var series = mode === 'series';
+                    if (!series && !(mode === 'background' && this.change.category === 'tv-seasons')) { return; }
+                    var self = this;
+                    var asked = this._targetsAsked;
+                    this.artNotice = series ? 'Loading series…' : 'Loading episodes…';
+                    fetch('/library/' + this.change.category + (series ? '/series-items' : '/episodes') +
+                        '?filename=' + encodeURIComponent(this.change.filename), { headers: { Accept: 'application/json' } })
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            if (asked !== self._targetsAsked) { return; }
+                            self.seriesRows = data.rows || [];
+                            self.episodes = data.episodes || [];
+                            self.artNotice = data.error || (series ? (self.seriesRows.length ? '' : 'Import this series first.')
+                                : (self.episodes.length ? '' : 'No episodes found in Plex.'));
+                            if (series && self.change.tab === 'plex') { self.loadPlexPosters(); }
+                        }).catch(function () {
+                            if (asked === self._targetsAsked) { self.artNotice = 'Could not load artwork targets.'; }
+                        });
+                },
+                refreshTarget: function () {
+                    this._plexAsked++;
                     this._finderAsked++;
+                    this.plexPosters = { loading: false, error: '', uploaded: [], available: [] };
                     this.finder = { loading: false, error: '', notice: '', sections: [] };
                     this.$refs.changeFile.value = '';
                     this.$refs.changeUrl.value = '';
-                    if (mode === 'series') { this.findPosters(); }
+                    if (this.change.tab === 'plex') { this.loadPlexPosters(); }
+                    if (this.change.tab === 'find') { this.findPosters(); }
+                },
+                artQuery: function () {
+                    if (this.change.mode !== 'background') { return ''; }
+                    return '&art=' + this.artKind + (this.episode ? '&episode=' + encodeURIComponent(this.episode) : '');
+                },
+                customRows: function () {
+                    return this.seriesRows.filter(function (row) { return !!row.url; });
+                },
+                addToSeries: function () {
+                    var row = this.seriesRows[this.seriesIndex];
+                    if (!row) { this.notify('Select a series poster first.'); return; }
+                    if (row.file) { releaseImage(row.url); }
+                    row.file = this.preview.file;
+                    row.token = this.preview.token;
+                    row.url = row.file ? URL.createObjectURL(row.file) : this.preview.src;
+                    row.thumb = row.url;
+                    this.closePreview();
+                    var next = this.seriesRows.findIndex(function (entry) { return !entry.url; });
+                    if (next >= 0) { this.seriesIndex = next; }
+                    this.refreshTarget();
+                    if (next < 0) { this.reviewSeries(); }
+                },
+                reviewSeries: function () {
+                    this.matching = Object.assign(emptyMatching(), {
+                        open: true, series: true,
+                        rows: this.customRows().map(function (row) {
+                            return Object.assign({ selected: true, status: '', message: '' }, row);
+                        }),
+                    });
                 },
                 _finderAsked: 0,
                 openChange: function (filename, title, category, linked) {
-                    this._finderAsked++;
+                    this.resetArtwork();
                     this.change = {
                         mode: 'poster',
                         open: true,
@@ -1888,11 +1975,15 @@
                     // away from dropping its half of the condition while looking
                     // correct. This one cannot be bypassed by a new caller.
                     if (!this.change.linked) { return; }
+                    var target = this.change.mode === 'series' ? this.seriesRows[this.seriesIndex] : this.change;
+                    if (!target) { return; }
+                    var asked = ++this._plexAsked;
                     this.plexPosters = { loading: true, error: '', uploaded: [], available: [] };
-                    fetch('/library/' + this.change.category + '/plex-posters?filename=' + encodeURIComponent(this.change.filename),
+                    fetch('/library/' + target.category + '/plex-posters?filename=' + encodeURIComponent(target.filename) + this.artQuery(),
                         { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
                         .then(function (r) { return r.ok ? r.json() : { uploaded: [], available: [], error: 'Could not reach Plex.' }; })
                         .then(function (d) {
+                            if (asked !== self._plexAsked) { return; }
                             self.plexPosters = {
                                 loading: false,
                                 error: d.error || '',
@@ -1901,6 +1992,7 @@
                             };
                         })
                         .catch(function () {
+                            if (asked !== self._plexAsked) { return; }
                             self.plexPosters = { loading: false, error: 'Could not reach Plex.', uploaded: [], available: [] };
                         });
                 },
@@ -1932,7 +2024,7 @@
                     var asked = ++this._finderAsked;
                     var series = this.change.mode === 'series';
                     this.finder = { loading: true, error: '', notice: '', sections: [] };
-                    fetch('/library/' + this.change.category + '/find-posters?filename=' + encodeURIComponent(this.change.filename) + (series ? '&series=1' : ''),
+                    fetch('/library/' + this.change.category + '/find-posters?filename=' + encodeURIComponent(this.change.filename) + (series ? '&series=1' : this.artQuery()),
                         { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
                         .then(function (r) { return r.ok ? r.json() : { sections: [], error: 'Search failed.' }; })
                         .then(function (d) {
@@ -1997,7 +2089,7 @@
                 // which the server already resolved.
                 openPreview: function (src, source, file, token, page, service, creator, set) {
                     this._revokePreviewSrc();
-                    if (this.change.mode === 'series') {
+                    if (this.change.mode === 'series' && set) {
                         this.openMatching({ url: src, set: set });
                         return;
                     }
@@ -2030,7 +2122,7 @@
                 // about what this holds.
                 _revokePreviewSrc: function () {
                     if (this.preview && this.preview.source === 'upload' && this.preview.src) {
-                        URL.revokeObjectURL(this.preview.src);
+                        releaseImage(this.preview.src);
                     }
                 },
                 // Upload tab: preview the picked file from the user's own device.
@@ -2077,6 +2169,7 @@
                     var payload = upload ? this.preview.file : (plex ? this.preview.token : this.preview.src);
                     if (!payload) { return; }
                     if (this.preview.applying) { return; }
+                    if (this.change.mode === 'series') { this.addToSeries(); return; }
                     this.preview.applying = true;
                     // Captured before the tray is closed below, so the card
                     // update still knows which poster this applied to.
@@ -2093,6 +2186,8 @@
                     body.append('filename', filename);
                     body.append(field, payload);
                     if (this.change.mode === 'background') {
+                        body.append('art', this.artKind);
+                        if (this.episode) { body.append('episode', this.episode); }
                         fetch('/library/' + category + '/change/background', {
                             method: 'POST',
                             body: body,
@@ -2319,8 +2414,9 @@
                     var review = this.matching;
                     var body = new FormData();
                     body.append('filename', row.filename);
-                    body.append('url', row.url);
-                    return fetch('/library/' + row.category + '/change/url', {
+                    var endpoint = row.file ? 'upload' : (row.token ? 'plex-poster' : 'url');
+                    body.append(row.file ? 'poster' : (row.token ? 'token' : 'url'), row.file || row.token || row.url);
+                    return fetch('/library/' + row.category + '/change/' + endpoint, {
                         method: 'POST',
                         body: body,
                         headers: withCsrf({ Accept: 'application/json', 'X-Requested-With': 'fetch' }),

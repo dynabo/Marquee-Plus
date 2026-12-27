@@ -82,9 +82,15 @@ detects storage problems but cannot recover lost files.
   Compare the series cover and available season posters side by side, see which
   seasons are missing and apply the checked artwork in one step. A separate
   checkbox authorizes copying the selection to unique matches on the other server.
-- **Movie, show and season backgrounds.** Preview a landscape JPG, PNG or WebP from a file or
-  public URL. Send it to the selected item and request a Plex background lock.
-  Other items, the stored poster and the other server remain untouched.
+- **Custom series sets.** Combine uploaded files, image URLs and Plex artwork in
+  a single review, or choose a complete set in **Find Posters**.
+- **Backgrounds and episode thumbnails.** Change the landscape art for movies,
+  shows, seasons and episodes. Episode thumbnails are independently editable.
+- **Scheduled imports.** Under **Settings → Auto-import**, select the media types,
+  interval and scan hour for each server. Daily imports start at the chosen hour
+  in the container’s time zone. The default is midnight. Shorter intervals repeat
+  around that hour. A six-hour interval anchored at 02:00 also runs at 08:00,
+  14:00 and 20:00. Marquee imports titles that Plex has already indexed.
 
 ## Contents
 
@@ -368,18 +374,33 @@ works even when the films share no words in their names.
 
 ### Plex backgrounds
 
-Open **Change poster → Background** on a linked movie, show or season. Upload a JPG,
-PNG or WebP file or paste a public image URL. A landscape image works best.
-Preview it and confirm to send it to the active Plex server. Marquee asks Plex
-to lock the background against metadata refreshes. Other items,
-the poster files and the other server stay unchanged.
+Open **Change poster → Background** on a linked movie, show or season. From a
+season, choose an episode in the first selector, then choose **Background** for
+the detail screen or **Thumbnail** for the episode list. The season itself is
+the default target.
+
+Choose **Upload**, **From URL**, **Plex Posters** or **Find Posters**. Preview
+the landscape image (16:9 recommended) and confirm. Marquee asks Plex to lock
+only that field on the active server. Local poster files stay unchanged.
+
+**Find Posters** uses available online artwork from Plex. To search TMDB directly
+for backdrops and episode stills, set the optional container environment variable
+`TMDB_READ_TOKEN` to a TMDB API read access token. This requires a linked TMDB ID.
+For TV titles without TMDB results, the search sends the series title to TVmaze
+and uses the season and episode numbers for stills. Source links appear in the
+preview. Images can vary by provider and numbering scheme.
 
 ### Matching sets
 
 For a TV series, choose **Change poster → Series sets** on the show or any linked
 season, including in **Related posters** results. Choose a cover to review the
 show and available seasons together. The search lists sets identified by the
-artwork providers. If none are available, use **Single poster → Find Posters**.
+artwork providers.
+
+To assemble a set yourself, open **Upload**, **From URL** or **Plex Posters**,
+select the show or season and preview an image. Choose **Add to set** for each
+poster, mixing sources as needed. **Review set** lets you apply just the checked
+rows. Switching artwork modes or closing the editor discards the draft.
 
 With two servers, tick **Also apply selected posters** in the review to confirm
 copying to the named server. Only unique matches are eligible. Each row reports

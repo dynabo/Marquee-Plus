@@ -681,4 +681,15 @@ final class HttpPlexClientTest extends TestCase
             self::assertSame(PlexFailure::ConnectionFailed, $e->reason);
         }
     }
+
+    public function testOnlyEpisodesOfThisSeasonAreSelectable(): void
+    {
+        $xml = '<MediaContainer>'
+            . '<Video type="episode" ratingKey="50" index="0" parentRatingKey="10" title="Pilot"/>'
+            . '<Video type="episode" ratingKey="51" index="1" parentRatingKey="11"/>'
+            . '<Video type="movie" ratingKey="52" index="2"/>'
+            . '</MediaContainer>';
+        $client = $this->client([new Response(200, [], $xml)]);
+        self::assertSame([['key' => '50', 'number' => 0, 'title' => 'Pilot']], $client->episodes('10'));
+    }
 }

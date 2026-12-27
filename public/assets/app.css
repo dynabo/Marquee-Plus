@@ -249,7 +249,7 @@ body {
 }
 
 /* Desktop follows the project's landing page (getmarquee.now): the bar spans
-   the viewport, but its contents line up with the 960px content column. The
+   the viewport, but its contents line up with the gallery column. The
    gutter is padding rather than a max-width wrapper so the markup stays as it
    is: the `max()` collapses to a plain 24px once the viewport is narrower than
    the column, which is what `.container` does there too. Deliberately a
@@ -265,7 +265,7 @@ body {
    this arrangement is for. */
 @media (min-width: 641px) {
     .topbar {
-        padding-inline: max(24px, calc((100% - 960px) / 2 + 24px));
+        padding-inline: max(24px, calc((100% - 1920px) / 2 + 24px));
     }
 }
 
@@ -439,7 +439,7 @@ html[data-server-path] .brand span,
 }
 
 /* The header's overflow menu: Settings, Support Development and Log out, behind
-   one control. The bar's contents are aligned to the 960px content column and
+   one control. The bar's contents are aligned to the gallery column and
    share it with a brand of unbounded width, so six labelled actions plus the
    connection status did not reliably fit — see _nav_macros.html.twig for which
    links went behind it and why. */
@@ -682,6 +682,12 @@ html[data-server-path] .brand span,
     color: var(--ink);
     cursor: pointer;
 }
+
+@media (min-width: 641px) {
+    html { scrollbar-gutter: stable both-edges; }
+    .modal__body { scrollbar-gutter: stable; }
+}
+html.is-desktop-locked { overflow: hidden; }
 
 .container {
     max-width: 960px;
@@ -1303,18 +1309,9 @@ h1 {
     }
 }
 
-/* Distinct from hover, and on every device. `translateY` rather than a colour
-   change alone: displacement is what reads as a press, and one pixel is enough
-   at this size. Transform does not participate in layout, so nothing beside the
-   button moves.
-
-   The off state is excluded, and here that is load-bearing rather than tidy: a
-   natively disabled button never matches `:active`, but this application marks
-   its off controls with `aria-disabled`, and to the browser those are ordinary
-   enabled buttons. Without the exclusion a dead button visibly depresses under a
-   press — and nothing reveals it until someone presses. */
+/* Keep labels stationary when pressed. */
 .btn:not(:disabled):not([aria-disabled='true']):active {
-    transform: translateY(1px);
+    filter: brightness(.92);
 }
 
 /* Deliberately not excluded. An `aria-disabled` control keeps its place in the
@@ -1680,7 +1677,7 @@ h1 {
 }
 
 .icon-btn:not(:disabled):not([aria-disabled='true']):active {
-    transform: translateY(1px);
+    filter: brightness(.92);
 }
 
 .icon-btn:focus-visible {
@@ -2151,31 +2148,13 @@ h1 {
         opacity: 0;
     }
 
-    /* The card lifts toward the pointer as its actions arrive.
-
-       `transform` and `box-shadow` only, and that is the whole constraint rather
-       than a stylistic preference: neither participates in layout, so a lifted
-       card cannot move its neighbours or reflow the grid. Anything that changed
-       the card's box instead — margin, scale via width, a border — would push
-       every card after it in the row, and on a grid that reflows into the next
-       row. The scale is deliberately small for the same reason it is safe: at
-       1.02 a 200px card grows 4px, which overlaps its gutter without ever
-       reaching the card beside it.
-
-       Keyed to the frame, not the whole card: the caption stays put, so a title
-       does not slide out from under its poster.
-
-       No `will-change`. It would promote every card in a long gallery to its own
-       layer for a hover that touches one at a time, which costs memory
-       continuously to save paint work that happens once. */
+    /* Keep the poster aligned with the caption and its neighbours. */
     .card__frame {
-        transition: transform var(--dur-base) var(--ease-standard),
-                    box-shadow var(--dur-base) var(--ease-standard);
+        transition: box-shadow var(--dur-base) var(--ease-standard);
     }
 
     .card__frame:hover,
     .card__frame:focus-within {
-        transform: translateY(-3px) scale(1.02);
         box-shadow: var(--elev-3);
     }
 }
@@ -2680,7 +2659,7 @@ h1 {
 }
 
 .pagination__page:not(.pagination__page--current):active {
-    transform: translateY(1px);
+    filter: brightness(.92);
 }
 
 .pagination__page--current {
@@ -2753,7 +2732,7 @@ h1 {
     padding: clamp(16px, 4vw, 22px);
 }
 
-.modal--copy.overlay-shut .modal__panel { transform: scale(.96); }
+.modal--copy.overlay-shut .modal__panel { transform: none; }
 .modal--copy .modal__head { padding: 0; gap: 12px; }
 .modal--copy .modal__close { display: block; }
 
@@ -2930,6 +2909,27 @@ h1 {
 .modal__close[aria-disabled='true'] {
     color: var(--border);
     cursor: not-allowed;
+}
+
+.art-target {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-block: 12px;
+}
+.art-target select { flex: 1 1 200px; min-width: 0; }
+.artwork-wide .find-item__frame { aspect-ratio: 16 / 9; }
+@media (min-width: 641px) {
+    .artwork-editor {
+        display: flex;
+        flex-direction: column;
+        height: min(620px, 88dvh);
+    }
+    .artwork-editor .modal__body {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-inline: 4px;
+    }
 }
 
 .artwork-modes {
@@ -3512,24 +3512,17 @@ h1 {
     opacity: 1;
 }
 
-/* A dialog scales from slightly reduced. 0.96 rather than anything smaller: the
-   dialog should look like it is arriving, not like it is being thrown at the
-   screen. Scaling the overlay root would take the backdrop with it, so the
-   transform is on the panel and the fade is on the root. */
-.overlay-opening .modal__panel {
-    transition: transform var(--dur-base) var(--ease-entrance);
-}
-
+/* Only phone trays move. Desktop dialogs use the overlay fade. */
 .overlay-closing .modal__panel {
     transition: transform var(--dur-exit) var(--ease-exit);
 }
 
 .overlay-shut .modal__panel {
-    transform: scale(0.96);
+    transform: none;
 }
 
 .overlay-shown .modal__panel {
-    transform: scale(1);
+    transform: none;
 }
 
 /* A tray slides instead. Its entrance is longer than a dialog's — it travels the
@@ -3742,7 +3735,8 @@ h1 {
    ========================================================================== */
 @media (max-width: 640px) {
     html[data-server-path] .topnav { order: 1; }
-    html[data-server-path] .topbar { padding-inline: 12px; }
+    html[data-server-path] .topbar { padding-inline: 14px; }
+    .artwork-editor { height: 85dvh; }
     .server-switch {
         max-width: calc(100% - 88px);
         margin: 0 4px;
@@ -4075,10 +4069,7 @@ h1 {
         transition: transform var(--dur-base) var(--ease-standard);
     }
 
-    /* A dialog is a tray at this width, so it has to arrive and leave like one.
-       The base rules scale .modal__panel from 0.96; that is the wrong movement
-       for something docked to the bottom edge, and it also leaves the panel
-       fully visible at the start of its entrance instead of off-screen. */
+    /* Preserve the mobile tray entrance and drag-to-dismiss gesture. */
     .overlay-opening .modal__panel {
         transition: transform var(--dur-slow) var(--ease-entrance);
     }

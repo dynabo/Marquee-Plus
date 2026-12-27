@@ -171,4 +171,23 @@ final class AutoImportScheduleTest extends TestCase
         self::assertFalse($schedule->isAbandoned($now, $justStarted));
         self::assertTrue($schedule->isAbandoned($now, $ancient));
     }
+
+    public function testDailyScanWaitsForChosenHourThenCatchesUpOnlyOnce(): void
+    {
+        $schedule = new AutoImportSchedule(AutoImportInterval::Daily, 19);
+        $before = $this->at('2026-08-18 18:59');
+        self::assertFalse($schedule->isDue($before, null));
+        self::assertTrue($schedule->isDue($this->at('2026-08-18 19:00'), null));
+        $slot = $schedule->slotFor($this->at('2026-08-18 20:30'));
+        self::assertFalse($schedule->isDue($this->at('2026-08-19 18:00'), $slot));
+        self::assertTrue($schedule->isDue($this->at('2026-08-19 20:00'), $slot));
+    }
+
+    public function testSixHourlyScanCrossesMidnight(): void
+    {
+        $schedule = new AutoImportSchedule(AutoImportInterval::EverySixHours, 20);
+        $slot = $schedule->slotFor($this->at('2026-08-18 20:00'));
+        self::assertFalse($schedule->isDue($this->at('2026-08-19 01:59'), $slot));
+        self::assertTrue($schedule->isDue($this->at('2026-08-19 02:00'), $slot));
+    }
 }

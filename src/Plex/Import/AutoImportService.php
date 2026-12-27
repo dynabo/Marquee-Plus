@@ -41,7 +41,7 @@ final class AutoImportService
     public function run(?DateTimeImmutable $now = null): ?ImportResult
     {
         $now ??= new DateTimeImmutable();
-        $schedule = new AutoImportSchedule($this->config->interval);
+        $schedule = new AutoImportSchedule($this->config->interval, $this->config->hour);
 
         if (!$this->config->enabled) {
             $this->logger->info('Auto-import is disabled; skipping.');

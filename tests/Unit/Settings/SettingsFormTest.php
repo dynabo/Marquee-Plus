@@ -305,4 +305,15 @@ final class SettingsFormTest extends TestCase
         $this->store()->set(SettingKey::AutoImportLock, true);
         self::assertTrue((new SettingsForm($this->store()))->values()[SettingsForm::FIELD_AUTO_IMPORT_LOCK]);
     }
+
+    public function testConfiguredHourIsSavedAndValidated(): void
+    {
+        $form = new SettingsForm($this->store());
+        $hour = SettingsForm::FIELD_AUTO_IMPORT_HOUR;
+        self::assertSame('0', $form->values()[$hour]);
+        self::assertSame(23, $form->submit($this->submission([$hour => '23']), [])->settings[SettingKey::AutoImportHour->value]);
+        foreach (['-1', '24', '2.5', '12:00', ''] as $bad) {
+            self::assertFalse($form->submit($this->submission([$hour => $bad]), [])->isValid());
+        }
+    }
 }

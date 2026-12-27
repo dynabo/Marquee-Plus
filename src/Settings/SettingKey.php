@@ -55,6 +55,7 @@ enum SettingKey: string
     case PlexRemoveOverlayLabel = 'plex_remove_overlay_label';
 
     case AutoImportEnabled = 'auto_import_enabled';
+    case AutoImportHour = 'auto_import_hour';
     case AutoImportSchedule = 'auto_import_schedule';
     case AutoImportMovies = 'auto_import_movies';
     case AutoImportShows = 'auto_import_shows';
@@ -84,6 +85,7 @@ enum SettingKey: string
             self::PlexRemoveOverlayLabel => 'PLEX_REMOVE_OVERLAY_LABEL',
             self::AutoImportEnabled => 'AUTO_IMPORT_ENABLED',
             self::AutoImportSchedule => 'AUTO_IMPORT_SCHEDULE',
+            self::AutoImportHour => 'AUTO_IMPORT_HOUR',
             self::AutoImportMovies => 'AUTO_IMPORT_MOVIES',
             self::AutoImportShows => 'AUTO_IMPORT_SHOWS',
             self::AutoImportSeasons => 'AUTO_IMPORT_SEASONS',
@@ -116,6 +118,7 @@ enum SettingKey: string
             self::PlexRemoveOverlayLabel => false,
             self::AutoImportEnabled => false,
             self::AutoImportSchedule => '24h',
+            self::AutoImportHour => 0,
             self::AutoImportMovies => false,
             self::AutoImportShows => false,
             self::AutoImportSeasons => false,
