@@ -17,7 +17,7 @@ services:
       PLEX_SERVER_NAME_2: "${PLEX_SERVER_NAME_2:-Server 2}"
       PLEX_SERVER_URL_2: "${PLEX_SERVER_URL_2:-}"
       MARQUEE_REQUIRE_EXISTING_DATA: "${MARQUEE_REQUIRE_EXISTING_DATA:-TRUE}"
-      UPDATE_REPO: "dynabo/Marquee-without-auth"
+      UPDATE_REPO: "dynabo/Marquee-Plus"
     volumes:
       - type: bind
         source: "${MARQUEE_CONFIG_DIR:?Set the existing absolute host directory for /config}"

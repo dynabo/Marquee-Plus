@@ -1,24 +1,85 @@
-# Marquee
+# <img src="public/assets/logo.svg" alt="" width="40" height="40" align="absmiddle"> Marquee-Plus
 
-> [!IMPORTANT]
-> **Security update, October 22, 2026: please update to 2.15.1 or later.**
-> Earlier versions run PHP 8.4.16, which is vulnerable to CVE-2026-109618 and
-> CVE-2026-109619 ("PHP2Shell"), critical flaws that allow remote code
-> execution without logging in. 2.15.1 moved to PHP 8.5.12, and later releases
-> build on the official PHP image, so each new release carries the newest PHP
-> security fixes. See [Updating](#updating) to rebuild this fork.
+**Manage artwork for one or two Plex servers from a single dashboard.** Each server
+can have a different owner. Browse the galleries separately and choose when to
+share a poster between them.
 
-Marquee is a self-hosted web app for managing your Plex posters: Movies, TV
-Shows, TV Seasons and Collections.
+[Docker Compose](#quick-start-docker-compose) · [Portainer upgrades](#portainer-updates-with-existing-data) · [Configuration](#configuration) · [In development](#in-development)
 
-Import every poster from Plex, then replace the ones you don't like. Upload your
-own art, paste an image URL, or pick from an online poster search powered by
-[tvtime.dev](https://tvtime.dev). Marquee sends your choice back to Plex and
-locks it so Plex keeps it.
+Marquee-Plus is a community fork of [Marquee](https://github.com/jeremehancock/Marquee),
+based on **2.20.0**. It runs in one container on Linux **AMD64** and **ARM64**.
+The Docker image keeps its original name so existing deployments can keep using
+`ghcr.io/dynabo/marquee-without-auth:latest`.
 
-Marquee is a ground-up rewrite of
-[Posteria](https://github.com/jeremehancock/Posteria): same idea, cleaner code,
-built spec-first with [OpenSpec](https://github.com/Fission-AI/OpenSpec).
+## What Marquee-Plus adds
+
+### Two galleries, one dashboard
+
+Select a server name in the top-right corner to switch galleries. The highlight
+shows where your edits will go. Click the highlighted name to manage its Plex
+connection, or open either server’s menu for **Gallery** and **Plex Connection**.
+
+- **Separate owners.** Link each server with the Plex account that owns it. Leave
+  `PLEX_SERVER_URL_2` empty to run a single server. Clearing it later hides the
+  second gallery and preserves its data.
+- **Independent libraries.** Each server has its own credentials, SQLite database,
+  posters, settings, library exclusions and import schedule.
+- **Side-by-side editing.** Open both galleries in separate tabs. The first keeps
+  its original URLs and the second uses `/server-2/`. Each tab stays on its server.
+
+### Choose how owners sign in
+
+| `PLEX_LOGIN_REQUIRED` | How it works |
+| --- | --- |
+| `TRUE` (default) | Each browser signs in as the owner of the selected server. Sign in to both profiles in the same browser to share posters. |
+| `FALSE` | Each owner links their server once. The saved connections are reused across browsers and container restarts. |
+
+> [!WARNING]
+> With `FALSE`, **anyone who can reach the app can edit both linked galleries**.
+> Use this mode only on a trusted network.
+
+### Review before sharing a poster
+
+After a poster change or **Send to Plex**, Marquee-Plus checks the other imported
+gallery for a unique match. A centered dialog shows the artwork, destination
+title and library, and which way the copy will go. **Apply poster** updates the
+other gallery and its Plex server. **Cancel** keeps the edit on the first server only.
+
+- Matching uses media type and TMDB ID. Seasons must also have the same number,
+  including season 0 for specials. If the source has no ID, movies and shows can
+  match by exact title and year, and collections by exact title.
+- Missing or ambiguous matches are skipped. Approval is valid once, expires after
+  five minutes and becomes invalid if either poster or linked item changes.
+- Imports, deletions and settings changes stay on their own server.
+
+### Keep both galleries across upgrades
+
+Both profiles live under one persistent `/config` mount. Marquee-Plus saves Plex
+credentials one update at a time and reports failed writes. An optional startup
+check can stop the app and scheduler before an empty or incorrect mount is used.
+
+| Deployment | Compose file | Storage check |
+| --- | --- | --- |
+| New installation or standard Compose | [docker-compose.yml](docker-compose.yml) | Off by default. Link and import each server first. |
+| Existing Portainer stack with an imported host directory | [docker-compose.portainer.yml](docker-compose.portainer.yml) | On by default. Set `MARQUEE_CONFIG_DIR` to the existing absolute host path. |
+
+Before upgrading, stop the container and back up the entire mount. Keep the
+original mount, server order, addresses, user IDs and login mode. The check
+detects storage problems but cannot recover lost files.
+[See the Portainer checklist](#portainer-updates-with-existing-data).
+
+### In development
+
+The following additions are being tested locally. They are **not included in
+the published Docker image or the current source on GitHub**.
+
+- **Series sets.** Search from a show, a linked season or **Related posters**.
+  Compare the series cover and available season posters side by side, see which
+  seasons are missing and apply the checked artwork in one step. A separate
+  checkbox authorizes copying the selection to unique matches on the other server.
+- **Season backgrounds.** Preview a landscape JPG, PNG or WebP from a file or
+  public URL. Send it to the selected season and request a Plex background lock.
+  The series background, local poster and other server remain untouched.
 
 ## Contents
 
@@ -37,6 +98,11 @@ built spec-first with [OpenSpec](https://github.com/Fission-AI/OpenSpec).
   [Development](#development)
 
 ## Features
+
+Marquee-Plus also includes the core poster tools from [Marquee](https://github.com/jeremehancock/Marquee),
+the [OpenSpec](https://github.com/Fission-AI/OpenSpec) rewrite of
+[Posteria](https://github.com/jeremehancock/Posteria). Online search is powered
+by [tvtime.dev](https://tvtime.dev).
 
 **Posters**
 
@@ -91,7 +157,7 @@ built spec-first with [OpenSpec](https://github.com/Fission-AI/OpenSpec).
 
 ## Quick start (Docker Compose)
 
-**1. Configure Marquee.** Download [docker-compose.yml](https://raw.githubusercontent.com/dynabo/Marquee-without-auth/main/docker-compose.yml).
+**1. Configure Marquee-Plus.** Download [docker-compose.yml](https://raw.githubusercontent.com/dynabo/Marquee-Plus/main/docker-compose.yml).
 Compose uses the prebuilt image `ghcr.io/dynabo/marquee-without-auth:latest`
 for Linux AMD64 and ARM64. Create a `.env` file alongside the Compose file
 and replace the example address with your Plex server's address.
@@ -118,7 +184,7 @@ PLEX_SERVER_URL_2=http://192.168.1.11:32400
 PLEX_SERVER_NAME_2=Family
 ```
 
-**2. Start it:**
+**2. Start the container.**
 
 ```bash
 docker compose up -d
@@ -140,13 +206,7 @@ The first keeps its original paths. The second uses `/server-2/` in the browser,
 `/config/data/server-2` and `/config/posters/server-2`. Clearing `PLEX_SERVER_URL_2`
 hides the second server and preserves its data.
 
-After a successful poster change or **Send to Plex**, Marquee looks for one
-imported match on the other server. It checks media type and TMDB ID, plus
-season number for seasons. Without a source ID, it uses exact title and year
-for movies and shows, or an exact collection title. Ambiguous matches are
-skipped. Confirm the destination to replace that poster in the other gallery
-and on Plex. Cancelling leaves the first change in place. Imports, deletions
-and settings changes never propagate.
+[See how sharing works](#review-before-sharing-a-poster) before sending artwork to both servers.
 
 <details>
 <summary><strong><code>docker compose</code> says "command not found"?</strong></summary>
@@ -199,7 +259,7 @@ container stopped. Keep SQLite companion files with their database.
   cannot read data outside its mounts.
 
 **Optional startup check for already imported libraries.** Set
-`MARQUEE_REQUIRE_EXISTING_DATA=TRUE` after both galleries have been imported.
+`MARQUEE_REQUIRE_EXISTING_DATA=TRUE` after every configured server has been linked and imported.
 The Portainer stack above enables this by default. Marquee checks each configured
 profile for a saved credential, a readable SQLite index, at least one linked
 poster file and writable storage. Failure stops startup before the app or
@@ -224,6 +284,10 @@ itself.
 
 ## Installing on Unraid
 
+The Unraid listing below is for upstream Marquee. To run Marquee-Plus, set the
+container repository to `ghcr.io/dynabo/marquee-without-auth:latest` and add
+the [fork settings](#configuration) you need.
+
 Marquee is in the
 [Unraid Community Apps Store](https://ca.unraid.net/apps/marquee-185eiy60zl7wo2).
 
@@ -246,7 +310,7 @@ The rest is filled in for you:
 
 **For help** with the Unraid listing itself, use its
 [support thread](https://forums.unraid.net/topic/188012-support-ctrlaltd1337s-unraid-templates/).
-Questions about Marquee go to this repository's issues. The template was created
+The template was created
 and is maintained by
 [ctrlaltd1337ed](https://github.com/ctrlaltd1337ed/unraid-templates). Thank you!
 
@@ -436,8 +500,7 @@ again.
 
 ## Configuration
 
-**Marquee is configured in the app, under Settings.** Your compose file holds only
-what can't be a setting:
+Use **Settings** for everyday preferences. The following options are configured at deployment.
 
 | Variable | Description | Default |
 | --- | --- | --- |
@@ -445,7 +508,9 @@ what can't be a setting:
 | `PLEX_SERVER_URL_2` | Optional second Plex address. Enables the server selector. | _(unset)_ |
 | `PLEX_SERVER_NAME` and `PLEX_SERVER_NAME_2` | Fallback labels until the Plex names are available. | Server 1 and Server 2 |
 | `PLEX_LOGIN_REQUIRED` | In this fork, `TRUE` requires each browser to sign in as the Plex server owner. `FALSE` lets browsers manage posters using the persistent connection after the owner links the server once. Recreate the service to apply changes. | `TRUE` |
-| `PUID` / `PGID` | User / group id that owns the `/config` volume | `911` |
+| `MARQUEE_CONFIG_DIR` | Host directory mounted at `/config`. The Portainer template requires an existing absolute path. | `./marquee/config` in standard Compose |
+| `MARQUEE_REQUIRE_EXISTING_DATA` | Check each configured server for a saved credential, readable SQLite index, a linked poster on disk and writable storage. Leave off during initial setup. | `FALSE` in standard Compose, `TRUE` in the Portainer template |
+| `PUID` / `PGID` | User and group IDs that own the `/config` volume | `1000` in the supplied Compose files |
 | `TZ` | Timezone (e.g. `America/New_York`) | `Etc/UTC` |
 | `SESSION_DIR` | Where sessions are stored. The default survives container updates. Point it at `/tmp` if your `/config` is a network share whose file locking misbehaves; sessions then last only until the container is recreated. | `/config/sessions` |
 
@@ -639,12 +704,17 @@ on once you have signed in.
 
 </details>
 
-### Pinning a release
+### Pinning a Docker build
 
-To use version 2.20.0 with configurable Plex login, set
-`image: ghcr.io/dynabo/marquee-without-auth:2.20.0` in the Compose file.
-Choose other versions from [GitHub Releases](https://github.com/dynabo/Marquee-without-auth/releases).
-Keep the same `./marquee/config` directory and `.env` file when switching releases.
+To keep the dual-server build, set
+`image: ghcr.io/dynabo/marquee-without-auth:sha-6bca9d5` in your Compose file.
+The older `:2.20.0` image contains configurable login only. Use `:latest` to
+follow future builds. Keep the same `/config` mount and environment settings.
+
+The [dual-server build](https://github.com/dynabo/Marquee-Plus/commit/6bca9d55f33501706dda9d23a326e1feb79908ed)
+passed 1,494 automated tests. Browser checks used simulated Plex servers.
+Container recreation tests preserved both galleries and their credentials
+with the original storage attached.
 
 ## FAQ
 
@@ -906,6 +976,14 @@ Yes. Marquee is responsive and installable as a PWA.
 
 ## Security considerations
 
+> [!IMPORTANT]
+> **Security update, October 22, 2026: please update to 2.15.1 or later.**
+> Earlier versions run PHP 8.4.16, which is vulnerable to CVE-2026-109618 and
+> CVE-2026-109619 ("PHP2Shell"), critical flaws that allow remote code
+> execution without logging in. 2.15.1 moved to PHP 8.5.12, and later releases
+> build on the official PHP image, so each new release carries the newest PHP
+> security fixes. See [Updating](#updating) to rebuild this fork.
+
 By default, only the Plex server owner can sign in to Marquee. Every browser
 with access acts with your stored Plex connection and can overwrite or delete
 artwork. Use `PLEX_LOGIN_REQUIRED: "FALSE"` only where everyone who can reach the
@@ -1031,13 +1109,13 @@ listing was created and is maintained by
 [ctrlaltd1337ed](https://github.com/ctrlaltd1337ed). Thank you for bringing
 Marquee to Unraid users.
 
-## Support Development
+## Support upstream Marquee
 
 Marquee is free and self-hosted, and it stays that way. If it has been useful to you, you
 can help keep it maintained at [getmarquee.now/#support](https://getmarquee.now/#support),
 or from **Support Development** behind the **⋯** menu in the app.
 
-Feedback,
+For upstream Marquee,
 [ideas](https://github.com/jeremehancock/Marquee/issues/new?template=feature_request.yml) and
 [bug reports](https://github.com/jeremehancock/Marquee/issues/new?template=bug_report.yml)
 are just as welcome.

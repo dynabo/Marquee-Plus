@@ -14,7 +14,7 @@ services:
       PLEX_SERVER_NAME_2: "${PLEX_SERVER_NAME_2:-Server 2}"
       PLEX_LOGIN_REQUIRED: "${PLEX_LOGIN_REQUIRED:-TRUE}"
       MARQUEE_REQUIRE_EXISTING_DATA: "${MARQUEE_REQUIRE_EXISTING_DATA:-FALSE}"
-      UPDATE_REPO: "dynabo/Marquee-without-auth"
+      UPDATE_REPO: "dynabo/Marquee-Plus"
     volumes:
       - "${MARQUEE_CONFIG_DIR:-./marquee/config}:/config"
     restart: unless-stopped

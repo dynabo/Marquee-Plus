@@ -42,7 +42,7 @@ jobs:
     name: Prepare
     runs-on: ubuntu-latest
     if: >-
-      github.repository == 'dynabo/Marquee-without-auth' &&
+      github.repository == 'dynabo/Marquee-Plus' &&
       ((github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) ||
        (github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.event == 'push' &&
@@ -99,7 +99,7 @@ jobs:
         with:
           images: ghcr.io/dynabo/marquee-without-auth
           labels: |
-            org.opencontainers.image.source=https://github.com/dynabo/Marquee-without-auth
+            org.opencontainers.image.source=https://github.com/dynabo/Marquee-Plus
             org.opencontainers.image.version=${{ steps.ver.outputs.version }}
           # Read sha/ref from the checked-out repo (the tested commit) rather
           # than the workflow_run github context (the default branch).
