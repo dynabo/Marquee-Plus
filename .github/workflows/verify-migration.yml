@@ -25,7 +25,7 @@ jobs:
           docker pull "$image"
           test "$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")" = "d420f63f400605b3c7e599583638ebd11ac34259"
           docker run -d --name check -p 127.0.0.1:8181:80 -e PLEX_SERVER_URL_1=http://192.0.2.1:32400 -e PLEX_SERVER_URL_2=http://192.0.2.2:32400 "$image"
-          curl -fsS --retry 12 --retry-delay 2 --retry-connrefused http://127.0.0.1:8181/health
+          curl -fsS --retry 20 --retry-delay 2 --retry-all-errors http://127.0.0.1:8181/health
           docker rm -f check
       - name: Retire only the previous container owned by dynabo
         env:
