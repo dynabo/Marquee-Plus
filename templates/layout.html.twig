@@ -153,20 +153,7 @@
             </div>
         {% endblock %}
         {% if server.dual %}
-            <nav class="server-switch" aria-label="Plex server">
-                {% for badge in badges %}
-                    {% set active = loop.index0 == active_index %}
-                    {% set name = badge.alongside(badges[1 - loop.index0]) %}
-                    {% set manage = active and (not plex_login_required or signed_in()) %}
-                    {% set label = (manage ? 'Plex connection: ' : 'Open ') ~ name %}
-                    <a class="server-link" href="{{ badge.profile.prefix }}{{ manage ? '/connect' : '/' }}"
-                       {% if active %}aria-current="true"{% endif %}{% if manage %} data-connect{% endif %}
-                       aria-label="{{ label }}" data-tooltip="{{ label }}">
-                        <span class="conn-dot conn-dot--{{ badge.connected ? 'ok' : 'off' }}" aria-hidden="true"></span>
-                        <span class="server-link__name">{{ name }}</span>
-                    </a>
-                {% endfor %}
-            </nav>
+            {% include 'partials/_server_switch.html.twig' %}
         {% endif %}
     </header>
     <main class="container">

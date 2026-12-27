@@ -1,0 +1,27 @@
+# Portainer Stack for an existing installation with imported posters.
+# Set MARQUEE_CONFIG_DIR to the existing absolute host path mapped to /config.
+services:
+  posteria:
+    image: ghcr.io/dynabo/marquee-without-auth:latest
+    container_name: posteria
+    ports:
+      - "1818:80"
+    environment:
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      TZ: "${TZ:-Etc/UTC}"
+      SITE_TITLE: "${SITE_TITLE:-Posteria}"
+      PLEX_LOGIN_REQUIRED: "${PLEX_LOGIN_REQUIRED:-TRUE}"
+      PLEX_SERVER_NAME: "${PLEX_SERVER_NAME:-Server 1}"
+      PLEX_SERVER_URL: "${PLEX_SERVER_URL:?Set your current Plex URL}"
+      PLEX_SERVER_NAME_2: "${PLEX_SERVER_NAME_2:-Server 2}"
+      PLEX_SERVER_URL_2: "${PLEX_SERVER_URL_2:-}"
+      MARQUEE_REQUIRE_EXISTING_DATA: "${MARQUEE_REQUIRE_EXISTING_DATA:-TRUE}"
+      UPDATE_REPO: "dynabo/Marquee-without-auth"
+    volumes:
+      - type: bind
+        source: "${MARQUEE_CONFIG_DIR:?Set the existing absolute host directory for /config}"
+        target: /config
+        bind:
+          create_host_path: false
+    restart: unless-stopped

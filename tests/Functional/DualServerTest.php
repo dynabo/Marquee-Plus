@@ -75,6 +75,23 @@ final class DualServerTest extends AppTestCase
         $this->removeDir($this->dir);
     }
 
+    public function testUpdateCheckSeesBothProfilesAndNeverRecreatesAMissingIndex(): void
+    {
+        $command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/bin/check-storage.php') . ' 2>&1';
+        exec($command, $output, $status);
+        self::assertSame(0, $status, implode("\n", $output));
+        self::assertStringNotContainsString('other-owner', implode("\n", $output));
+        self::assertCount(2, $output);
+        unset($this->other);
+        $database = $this->dir . '/server-2/marquee.sqlite';
+        rename($database, $database . '.saved');
+        exec($command, $failure, $status);
+        self::assertSame(1, $status);
+        self::assertStringContainsString('indexed posters unavailable', implode("\n", $failure));
+        self::assertFileDoesNotExist($database);
+        self::assertFileExists($this->dir . '/marquee.sqlite');
+    }
+
     public function testSecondServerHasIndependentRoutesAndOwner(): void
     {
         $factory = new ServerRequestFactory();
@@ -91,6 +108,10 @@ final class DualServerTest extends AppTestCase
         self::assertStringContainsString('class="server-link__name">Family</span>', $html);
         self::assertMatchesRegularExpression('~class="server-link" href="/server-2/connect"\s+aria-current="true"~', $html);
         self::assertStringContainsString('class="modal modal--copy"', $html);
+        self::assertStringContainsString('aria-controls="server-menu-1"', $html);
+        self::assertStringContainsString('aria-controls="server-menu-2"', $html);
+        self::assertStringContainsString('class="btn nav-item" href="/connect"', $html);
+        self::assertStringContainsString('class="btn nav-item" href="/server-2/connect"', $html);
         self::assertStringNotContainsString('First.png', $html);
         self::assertStringNotContainsString('other-owner', $html);
         $config = buildContainer(server: ServerProfile::primary()->other())->get(PlexConfig::class);

@@ -321,18 +321,60 @@ html[data-server-path] .brand span,
     max-width: 39%;
 }
 
+.server-choice {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+    border-radius: var(--radius-sm);
+}
+
 .server-link {
     display: inline-flex;
     align-items: center;
     gap: 9px;
     min-width: 0;
-    padding: 8px 10px;
+    padding: 8px 25px 8px 9px;
     font-size: .92rem;
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
     transition: background var(--dur-base) var(--ease-standard),
                 border-color var(--dur-base) var(--ease-standard),
                 color var(--dur-base) var(--ease-standard);
+}
+
+.server-toggle {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 24px;
+    display: grid;
+    place-items: center;
+    color: var(--muted-on-chrome);
+    border: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+}
+
+.server-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.server-toggle:hover, .server-toggle:focus-visible { color: var(--accent); }
+.server-choice .server-panel { width: 214px; min-width: 0; }
+
+/* Keep the hover path continuous across the gap below the shortcut. */
+.server-panel::before {
+    content: "";
+    position: absolute;
+    inset: -8px 0 100%;
+}
+
+.server-panel__title {
+    padding: 6px 10px 9px;
+    margin-bottom: 4px;
+    font-size: .85rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    border-bottom: 1px solid var(--border-strong);
 }
 
 @media (max-width: 860px) {
@@ -369,7 +411,8 @@ html[data-server-path] .brand span,
 /* .topbar a is (0,1,1) and would otherwise beat .btn's own colour, so the hover
    and focus states are stated at matching weight. */
 .topbar .server-link[aria-current],
-.topbar .server-link:hover,
+.topbar .server-choice:hover .server-link,
+.topbar .server-choice:focus-within .server-link,
 .topbar .server-link:focus-visible,
 .topbar .topnav__desktop .nav-item:hover,
 .topbar .topnav__desktop .nav-item:focus-visible {
@@ -3648,7 +3691,9 @@ h1 {
         padding: 0;
         border: 0;
     }
-    .server-link { padding: 9px 7px; font-size: .85rem; gap: 7px; }
+    .server-link { padding: 9px 25px 9px 7px; font-size: .85rem; gap: 7px; }
+    .server-choice:first-child .server-panel { left: 0; right: auto; }
+    .server-choice .server-panel { width: min(214px, 100vw - 100px); }
 
     .container {
         padding: 20px 14px;

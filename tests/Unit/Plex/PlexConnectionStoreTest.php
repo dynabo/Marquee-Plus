@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Plex;
 
 use App\Plex\Connection\PlexConnectionStore;
+use App\Plex\Connection\PlexSignInException;
 use PHPUnit\Framework\TestCase;
 
 final class PlexConnectionStoreTest extends TestCase
@@ -142,6 +143,43 @@ final class PlexConnectionStoreTest extends TestCase
         $store->storeToken('');
 
         self::assertSame('real-token', $store->token());
+    }
+
+    public function testMalformedConnectionIsNeverOverwrittenByAWrite(): void
+    {
+        mkdir($this->dir);
+        $file = $this->dir . '/plex-connection.json';
+        file_put_contents($file, 'partial data');
+        $this->expectException(PlexSignInException::class);
+        try {
+            $this->store()->storeToken('new-token');
+        } finally {
+            self::assertSame('partial data', file_get_contents($file));
+        }
+    }
+
+    public function testAFailedSaveDoesNotClaimSuccessInMemory(): void
+    {
+        file_put_contents($this->dir, 'not a directory');
+        $store = $this->store();
+        $this->expectException(PlexSignInException::class);
+        try {
+            $store->storeToken('new-token');
+        } finally {
+            self::assertNull($store->token());
+            unlink($this->dir);
+        }
+    }
+
+    public function testSimultaneousFirstUseKeepsTheOriginalIdentifierAndToken(): void
+    {
+        $second = $this->store();
+        self::assertNull($second->token());
+        $first = $this->store();
+        $id = $first->clientIdentifier();
+        $first->storeToken('first-token');
+        self::assertSame($id, $second->clientIdentifier());
+        self::assertSame('first-token', $this->store()->token());
     }
 
     private function store(): PlexConnectionStore

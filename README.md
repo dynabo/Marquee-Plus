@@ -170,6 +170,45 @@ covers installing the plugin by hand on any Linux system.
 
 </details>
 
+### Portainer updates with existing data
+
+Keep one writable mount at `/config`. Its source is the **existing directory**
+containing `data/`, `posters/` and `sessions/`, or the existing Docker volume.
+Both servers use this single mount. Use the server name to switch galleries.
+Hover over it or tap its arrow to open **Gallery** or **Plex Connection** directly.
+
+Before replacing the container, check **Containers → Inspect → Mounts** for
+the source of `/config`. Save the original volume name or absolute bind path,
+PUID/PGID and Plex environment settings. Back up the entire mount with the
+container stopped. Keep SQLite companion files with their database.
+
+- For a standalone container, retain the original mapping in **Duplicate/Edit →
+  Volumes**. Select **Bind** for an absolute host directory or **Volume** for
+  an existing Docker volume. Use `/config` as the container path and allow writes.
+- For a stack using an existing host directory, use
+  [docker-compose.portainer.yml](docker-compose.portainer.yml). Set
+  `MARQUEE_CONFIG_DIR` to the verified absolute host path. Retain the same
+  `PLEX_SERVER_URL`, optional `PLEX_SERVER_URL_2` and login mode. The stack
+  refuses to create a missing host path. The default Compose file still
+  supports new installations and the original relative path.
+- If the host directory is empty, do not reimport, replace the container or
+  prune volumes. Check the original Docker host and older volumes. Look for
+  `data/marquee.sqlite` and `data/plex-connection.json`, plus the same files
+  under `data/server-2/`. Keep the contents of the connection files private.
+  Reattach the complete original mount or restore a backup. A new image
+  cannot read data outside its mounts.
+
+**Optional startup check for already imported libraries.** Set
+`MARQUEE_REQUIRE_EXISTING_DATA=TRUE` after both galleries have been imported.
+The Portainer stack above enables this by default. Marquee checks each configured
+profile for a saved credential, a readable SQLite index, at least one linked
+poster file and writable storage. Failure stops startup before the app or
+scheduler opens an empty library. Inspect the container logs to identify
+the affected server. To run the same check manually inside the container,
+use `s6-setuidgid abc php /app/www/bin/check-storage.php`. The check makes no
+requests to Plex and prints no credentials. Disable it for first-time setup,
+adding an uninitialized server or intentionally reconnecting a disconnected server.
+
 ### What to back up
 
 Back up the `/config` volume. It holds everything Marquee keeps:

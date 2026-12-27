@@ -20,6 +20,12 @@ chown -R abc:abc /config
 # session files 0600; the directory holding them should not be looser.
 chmod 700 /config/sessions
 
+# Opt in after importing. The probe opens both existing indexes read-only,
+# before PHP-FPM or cron can initialize an empty installation.
+if [[ "${MARQUEE_REQUIRE_EXISTING_DATA:-FALSE}" =~ ^([Tt][Rr][Uu][Ee]|1)$ ]]; then
+    s6-setuidgid abc php /app/www/bin/check-storage.php || exit 1
+fi
+
 # Cron jobs DO get the container environment: the cron service runs under
 # with-contenv, so crond inherits it and passes it to everything it spawns.
 # There used to be a docker-env.sh written here to "fix" that; it fixed nothing,

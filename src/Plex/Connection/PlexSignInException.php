@@ -34,6 +34,11 @@ final class PlexSignInException extends RuntimeException
         return new self('Could not reach Plex to sign in. Check the server has internet access.', false, $previous);
     }
 
+    public static function storage(): self
+    {
+        return new self('Could not save the Plex connection. Check the /config mount and its write permissions.', false);
+    }
+
     public static function unexpectedResponse(): self
     {
         return new self('Plex returned an unexpected response while signing in.', false);

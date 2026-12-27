@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Plex\Connection;
 
-use JsonException;
-
 /**
  * Persists the Plex connection secrets that the application generates or is
  * given at runtime: the token obtained by signing in to Plex, the client
@@ -110,19 +108,7 @@ final class PlexConnectionStore
      */
     public function clearToken(): void
     {
-        $data = $this->read();
-
-        $remaining = $data;
-        unset($remaining[self::KEY_TOKEN], $remaining[self::KEY_OWNER]);
-
-        if ($remaining === $data) {
-            $this->data = $data;
-
-            return;
-        }
-
-        $this->data = $remaining;
-        $this->write($remaining);
+        $this->update([self::KEY_TOKEN => null, self::KEY_OWNER => null]);
     }
 
     /**
@@ -164,34 +150,56 @@ final class PlexConnectionStore
             return $existing;
         }
 
-        $value = $generate();
-        $this->put($key, $value);
+        $data = $this->update([$key => $generate()], onlyMissing: true);
 
-        return $value;
+        return $data[$key];
+    }
+
+    private function put(string $key, string $value): void
+    {
+        $this->update([$key => $value]);
     }
 
     /**
-     * Set one key, re-reading first so a write changes only that key.
+     * Serialize read-modify-rename across the PHP workers and scheduled
+     * imports. Lock a stable file because rename replaces the JSON inode.
      *
-     * The in-memory copy can be older than the file: the web process and the
-     * scheduled import each hold their own store, and either may generate the
-     * client identifier or the signing secret. Writing back a whole stale
-     * snapshot would silently drop whatever the other one had added. Writes are
-     * rare — signing in, signing out, first-use generation — so the extra read
-     * costs nothing worth counting.
+     * @param array<string, string|null> $changes
+     * @return array<string, string>
      */
-    private function put(string $key, string $value): void
+    private function update(array $changes, bool $onlyMissing = false): array
     {
-        $data = $this->read();
-        if (($data[$key] ?? null) === $value) {
-            $this->data = $data;
-
-            return;
+        if (!is_dir($this->dataDir)) {
+            @mkdir($this->dataDir, 0o775, true);
+        }
+        $lock = @fopen($this->dataDir . '/plex-connection.lock', 'c');
+        if ($lock === false) {
+            throw PlexSignInException::storage();
         }
 
-        $data[$key] = $value;
-        $this->data = $data;
-        $this->write($data);
+        try {
+            if (!flock($lock, LOCK_EX)) {
+                throw PlexSignInException::storage();
+            }
+            $original = $this->read(strict: true);
+            $data = $original;
+            foreach ($changes as $key => $value) {
+                if ($value === null) {
+                    unset($data[$key]);
+                } elseif (!$onlyMissing || !isset($data[$key])) {
+                    $data[$key] = $value;
+                }
+            }
+
+            if ($data !== $original) {
+                $this->write($data);
+            }
+            $this->data = $data;
+
+            return $data;
+        } finally {
+            fclose($lock);
+        }
     }
 
     /**
@@ -211,25 +219,23 @@ final class PlexConnectionStore
     /**
      * @return array<string, string>
      */
-    private function read(): array
+    private function read(bool $strict = false): array
     {
         $path = $this->path();
-        if (!is_file($path) || !is_readable($path)) {
+        clearstatcache(true, $path);
+        if (!file_exists($path)) {
             return [];
         }
 
-        $contents = @file_get_contents($path);
-        if ($contents === false) {
-            return [];
-        }
-
-        try {
-            $decoded = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            return [];
-        }
-
+        $contents = is_file($path) ? @file_get_contents($path) : false;
+        $decoded = $contents === false ? null : json_decode($contents, true);
         if (!is_array($decoded)) {
+            // A transient read failure must never replace existing credentials
+            // with a new signing key or device identifier.
+            if ($strict) {
+                throw PlexSignInException::storage();
+            }
+
             return [];
         }
 
@@ -256,21 +262,17 @@ final class PlexConnectionStore
      */
     private function write(array $data): void
     {
-        $dir = $this->dataDir;
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0o775, true);
-        }
-
-        $temp = @tempnam($dir, '.plex-connection');
-        if ($temp === false) {
-            return;
-        }
-
-        @chmod($temp, 0o600);
-
         $encoded = json_encode($data, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n";
-        if (@file_put_contents($temp, $encoded) === false || !@rename($temp, $this->path())) {
+        $temp = @tempnam($this->dataDir, '.plex-connection');
+        if ($temp === false) {
+            throw PlexSignInException::storage();
+        }
+
+        if (!@chmod($temp, 0o600) || @file_put_contents($temp, $encoded) !== strlen($encoded)
+            || !@rename($temp, $this->path())) {
             @unlink($temp);
+
+            throw PlexSignInException::storage();
         }
     }
 

@@ -60,7 +60,7 @@ final class AppConfig
         return new self(
             siteTitle: $store->string(SettingKey::SiteTitle),
             dataDir: self::dataDir($server),
-            postersDir: rtrim(Env::str('POSTERS_DIR', '/config/posters'), '/') . ($server->prefix ?? ''),
+            postersDir: self::postersDir($server),
             sessionDir: rtrim(Env::str('SESSION_DIR', '/config/sessions'), '/'),
             displayErrors: Env::bool('DISPLAY_ERRORS', false),
         );
@@ -77,5 +77,10 @@ final class AppConfig
     public static function dataDir(?ServerProfile $server = null): string
     {
         return rtrim(Env::str('DATA_DIR', '/config/data'), '/') . ($server->prefix ?? '');
+    }
+
+    public static function postersDir(?ServerProfile $server = null): string
+    {
+        return rtrim(Env::str('POSTERS_DIR', '/config/posters'), '/') . ($server->prefix ?? '');
     }
 }
