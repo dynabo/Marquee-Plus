@@ -91,10 +91,10 @@ built spec-first with [OpenSpec](https://github.com/Fission-AI/OpenSpec).
 
 ## Quick start (Docker Compose)
 
-**1. Configure this fork.** Download and extract the [latest release](https://github.com/dynabo/Marquee-without-auth/releases/latest).
-Create a `.env` file beside the included
-[`docker-compose.yml`](docker-compose.yml). Replace the example address with
-your Plex server's address.
+**1. Configure Marquee.** Download [docker-compose.yml](https://raw.githubusercontent.com/dynabo/Marquee-without-auth/main/docker-compose.yml).
+Compose uses the prebuilt image `ghcr.io/dynabo/marquee-without-auth:latest`
+for Linux AMD64 and ARM64. Create a `.env` file alongside the Compose file
+and replace the example address with your Plex server's address.
 
 ```dotenv
 PLEX_SERVER_URL=http://192.168.1.10:32400
@@ -112,7 +112,7 @@ updates. It holds the Plex connection, settings and posters.
 **2. Start it:**
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
 **3. Open `http://<host>:1818` and link Plex** with the account that owns your server.
@@ -504,10 +504,10 @@ token itself.
 
 ## Updating
 
-After updating the source files for this fork, rebuild the local image.
+Pull the latest image and recreate the container.
 
 ```bash
-docker compose build --pull
+docker compose pull
 docker compose up -d
 ```
 
@@ -571,10 +571,10 @@ on once you have signed in.
 
 ### Pinning a release
 
-Choose a tag from [GitHub Releases](https://github.com/dynabo/Marquee-without-auth/releases)
-and build its source with the included Compose file. Compose checks this fork
-for updates when you enable update checks in Settings. Keep the same
-`./marquee/config` directory and `.env` file when switching releases.
+To use version 2.20.0 with configurable Plex login, set
+`image: ghcr.io/dynabo/marquee-without-auth:2.20.0` in the Compose file.
+Choose other versions from [GitHub Releases](https://github.com/dynabo/Marquee-without-auth/releases).
+Keep the same `./marquee/config` directory and `.env` file when switching releases.
 
 ## FAQ
 

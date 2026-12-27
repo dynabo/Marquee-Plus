@@ -170,7 +170,7 @@ auto-import every 6 hours for Movies and TV Shows, two libraries hidden:
 ```yaml
 services:
   marquee:
-    image: bozodev/marquee:latest
+    image: ghcr.io/dynabo/marquee-without-auth:latest
     container_name: marquee
     ports:
       - "1818:80"

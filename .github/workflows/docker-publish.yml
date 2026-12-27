@@ -9,28 +9,8 @@ run-name: >-
   || ((github.event.workflow_run.head_branch || github.ref_name) == 'dev' && ':dev'
   || (github.event.workflow_run.head_branch || github.ref_name)) }}${{ github.event_name == 'workflow_dispatch' && ' (manual)' || '' }}
 
-# Build and push the multi-arch image to Docker Hub.
-#   push to dev   -> bozodev/marquee:dev                    (testing)
-#   push to main  -> bozodev/marquee:latest                 (production)
-#                    ...and if the VERSION file names a version we haven't
-#                    released yet, also bozodev/marquee:<VERSION>, plus a
-#                    git tag v<VERSION> and a GitHub Release (which powers the
-#                    in-app update notice).
-# Every build also gets an immutable sha-<short> tag. Can be run by hand from
-# the Actions tab.
-#
-# Three jobs. prepare works out the branch, version, release and tags once.
-# build runs once per architecture, each on a runner of that architecture
-# (arm64 on GitHub's native arm64 runner, never emulated: compiling PHP's
-# extensions under emulation took ~13 minutes on the release that carries a new
-# PHP patch), and pushes its image by digest with no tag. merge combines the two
-# digests into one multi-arch image and moves every tag to it, then cuts the
-# release. merge needs both builds, so if either fails no tag moves and no
-# release is created: a tag never names an image missing an architecture.
-#
-# Release flow: bump VERSION on dev, validate the :dev image, then merge dev
-# into main — the merge publishes :latest and the pinned version in one step.
-#
+# Native AMD64 and ARM64 builds publish by digest. The merge job tags the
+# combined image and makes the versioned images available on GitHub Releases.
 # Publishing is gated on CI: it runs when the CI workflow completes
 # successfully for a commit, never in parallel with it. A red CI publishes
 # nothing. CI is push-only (see ci.yml), so each commit has exactly one CI run
@@ -55,22 +35,18 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write   # create the release tag + GitHub Release on a version bump
+  contents: read
 
 jobs:
   prepare:
     name: Prepare
     runs-on: ubuntu-latest
-    # Skip on forks (only the source repo has the Docker Hub credentials), and
-    # for the automatic path only publish when CI actually passed AND that CI was
-    # triggered by a push — a pull_request CI run for the same commit must not
-    # spawn a second, racing publish. A manual dispatch deliberately bypasses
-    # both checks. The later jobs need this one, so they skip with it.
     if: >-
-      github.repository_owner == 'jeremehancock' &&
-      (github.event_name == 'workflow_dispatch' ||
+      github.repository == 'dynabo/Marquee-without-auth' &&
+      ((github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) ||
        (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push'))
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     outputs:
       sha: ${{ steps.ver.outputs.sha }}
       version: ${{ steps.ver.outputs.version }}
@@ -104,14 +80,15 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-          # A "release" is a push to main whose VERSION has no matching tag yet.
+          # Publish pinned tags on the release commit, including manual retries.
           release=false
           if [ "$BRANCH" = "main" ]; then
-            if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            tag_sha=$(git rev-parse -q --verify "refs/tags/v$version^{commit}" || true)
+            if [ -n "$tag_sha" ] && [ "$tag_sha" != "$SHA" ]; then
               echo "v$version already released — publishing :latest only."
             else
               release=true
-              echo "New version v$version — will publish the pinned image + release."
+              echo "Publishing the pinned image and release assets for v$version."
             fi
           fi
           echo "release=$release" >> "$GITHUB_OUTPUT"
@@ -120,7 +97,10 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: bozodev/marquee
+          images: ghcr.io/dynabo/marquee-without-auth
+          labels: |
+            org.opencontainers.image.source=https://github.com/dynabo/Marquee-without-auth
+            org.opencontainers.image.version=${{ steps.ver.outputs.version }}
           # Read sha/ref from the checked-out repo (the tested commit) rather
           # than the workflow_run github context (the default branch).
           context: git
@@ -128,6 +108,7 @@ jobs:
             type=raw,value=latest,enable=${{ steps.ver.outputs.branch == 'main' }}
             type=raw,value=dev,enable=${{ steps.ver.outputs.branch == 'dev' }}
             type=raw,value=${{ steps.ver.outputs.version }},enable=${{ steps.ver.outputs.release == 'true' }}
+            type=raw,value=v${{ steps.ver.outputs.version }},enable=${{ steps.ver.outputs.release == 'true' }}
             type=sha,format=short
 
       # The merge job's name, so the run page says which tags moved and whether
@@ -152,6 +133,9 @@ jobs:
           echo "merge-name=$name" >> "$GITHUB_OUTPUT"
 
   build:
+    permissions:
+      contents: read
+      packages: write
     name: Build ${{ matrix.platform }}
     needs: prepare
     runs-on: ${{ matrix.runner }}
@@ -176,11 +160,12 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Log in to Docker Hub
+      - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       # Pushed by digest, with no tag: nothing is pullable by name until merge
       # has both architectures. Each architecture keeps its own cache scope, or
@@ -192,7 +177,7 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           labels: ${{ needs.prepare.outputs.labels }}
-          outputs: type=image,name=bozodev/marquee,push-by-digest=true,name-canonical=true,push=true
+          outputs: type=image,name=ghcr.io/dynabo/marquee-without-auth,push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=marquee-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=marquee-${{ matrix.arch }}
 
@@ -212,6 +197,9 @@ jobs:
           retention-days: 1
 
   merge:
+    permissions:
+      contents: write
+      packages: write
     name: ${{ needs.prepare.outputs.merge-name }}
     needs: [prepare, build]
     runs-on: ubuntu-latest
@@ -226,11 +214,12 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Log in to Docker Hub
+      - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Tag the multi-arch image
         working-directory: ${{ runner.temp }}/digests
@@ -244,7 +233,7 @@ jobs:
           # One file per architecture, named by its digest.
           refs=()
           for digest in *; do
-            refs+=("bozodev/marquee@sha256:$digest")
+            refs+=("ghcr.io/dynabo/marquee-without-auth@sha256:$digest")
           done
           docker buildx imagetools create "${args[@]}" "${refs[@]}"
 
@@ -260,14 +249,21 @@ jobs:
               || { echo "::error::$tag is missing $platform"; exit 1; }
           done
 
-      # Tag + GitHub Release for a new version, only now that the complete image
-      # exists. Uses GITHUB_TOKEN, which does not re-trigger this workflow, so
-      # there's no double build.
-      - name: Create tag and GitHub Release
+      - name: Attach ready-to-load Docker images to the release
         if: needs.prepare.outputs.release == 'true'
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: v${{ needs.prepare.outputs.version }}
-          name: v${{ needs.prepare.outputs.version }}
-          target_commitish: ${{ needs.prepare.outputs.sha }}
-          generate_release_notes: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+        shell: bash
+        run: |
+          image="ghcr.io/dynabo/marquee-without-auth:$VERSION"
+          if ! gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release create "v$VERSION" --target "$SHA" --title "v$VERSION — Connexion Plex configurable" --generate-notes
+          fi
+          for arch in amd64 arm64; do
+            docker pull --platform "linux/$arch" "$image"
+            docker save --platform "linux/$arch" "$image" | gzip -1 > "marquee-$VERSION-linux-$arch.tar.gz"
+          done
+          gh release upload "v$VERSION" marquee-*.tar.gz --clobber

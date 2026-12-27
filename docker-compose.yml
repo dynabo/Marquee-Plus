@@ -1,6 +1,6 @@
 services:
   marquee:
-    build: .
+    image: ghcr.io/dynabo/marquee-without-auth:latest
     container_name: marquee
     ports:
       - "1818:80"
