@@ -9,4 +9,4 @@
 
 - [x] 2.1 Center the wider gallery and highlight search reset.
 - [x] 2.2 Use numbered Plex server URL settings and the Marquee-Plus image.
-- [ ] 2.3 Verify the new multi-architecture image before retiring the previous image.
+- [x] 2.3 Verify the new multi-architecture image before retiring the previous image.
