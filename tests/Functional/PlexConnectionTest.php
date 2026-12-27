@@ -4,8 +4,15 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Auth\SessionAuthenticator;
+
+use function App\buildContainer;
+use function App\createApp;
+
 use App\Plex\Connection\PlexConnectionStore;
 use App\Plex\PlexClient;
+use App\Support\Session\ArraySession;
+use App\Support\Session\SessionInterface;
 use App\Tests\AppTestCase;
 use App\Tests\Support\FakePlexClient;
 use App\Tests\Support\MakesImages;
@@ -18,6 +25,7 @@ use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Log\LoggerInterface;
 use Slim\App;
 
@@ -482,7 +490,9 @@ final class PlexConnectionTest extends AppTestCase
         }
     }
 
-    public function testASignInByANonOwnerIsRefusedAndStoresNothing(): void
+    #[TestWith(['TRUE'])]
+    #[TestWith(['FALSE'])]
+    public function testASignInByANonOwnerIsRefusedAndStoresNothing(string $loginRequired): void
     {
         $plexTv = new Client(['handler' => HandlerStack::create(new MockHandler([
             new Response(200, [], (string) json_encode(['id' => 42, 'code' => 'ABCD', 'expiresIn' => 900])),
@@ -492,7 +502,7 @@ final class PlexConnectionTest extends AppTestCase
         ]))]);
 
         $app = $this->makeApp(
-            $this->env(['PLEX_SERVER_URL' => 'http://plex:32400']),
+            $this->env(['PLEX_SERVER_URL' => 'http://plex:32400', 'PLEX_LOGIN_REQUIRED' => $loginRequired]),
             [
                 PlexClient::class => static fn (): PlexClient => new FakePlexClient(),
                 ClientInterface::class => static fn (): ClientInterface => $plexTv,
@@ -539,7 +549,9 @@ final class PlexConnectionTest extends AppTestCase
         self::assertNull((new PlexConnectionStore($this->dataDir))->token());
     }
 
-    public function testAFirstSignInSucceedsWithNoTokenStoredYet(): void
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testAFirstSignInSucceedsWithNoTokenStoredYet(bool $loginRequired): void
     {
         // The regression that made the owner check unusable: it consulted the
         // stored configuration, which on a first connection has no token, and
@@ -551,19 +563,50 @@ final class PlexConnectionTest extends AppTestCase
             new Response(200, [], (string) json_encode(['username' => 'owner', 'email' => 'owner@example.com'])),
         ]))]);
 
-        $app = $this->makeApp(
-            $this->env(['PLEX_SERVER_URL' => 'http://plex:32400']),
-            [
-                PlexClient::class => static fn (): PlexClient => new FakePlexClient(),
-                ClientInterface::class => static fn (): ClientInterface => $plexTv,
-            ],
-        );
+        $overrides = [
+            PlexClient::class => static fn (): PlexClient => new FakePlexClient(),
+            ClientInterface::class => static fn (): ClientInterface => $plexTv,
+            SessionInterface::class => static fn (): SessionInterface => new ArraySession(),
+        ];
+        $app = $this->makeApp($this->env([
+            'PLEX_SERVER_URL' => 'http://plex:32400',
+            'PLEX_LOGIN_REQUIRED' => $loginRequired ? 'TRUE' : 'FALSE',
+        ]), $overrides);
+
+        $before = $this->get($app, '/library/movies');
+        self::assertSame($loginRequired ? '/login' : '/connect', $before->getHeaderLine('Location'));
+        $setup = $this->get($app, $before->getHeaderLine('Location'));
+        self::assertStringContainsString('Sign in with Plex', (string) $setup->getBody());
 
         $this->postForm($app, '/plex/connection/sign-in', []);
         $poll = (string) $this->get($app, '/plex/connection/status')->getBody();
 
         self::assertStringContainsString('completed', $poll);
         self::assertSame('the-owners-token', (new PlexConnectionStore($this->dataDir))->token());
+
+        $container = $app->getContainer();
+        self::assertNotNull($container);
+        /** @var SessionAuthenticator $auth */
+        $auth = $container->get(SessionAuthenticator::class);
+        self::assertSame($loginRequired, $auth->isAuthenticated());
+
+        $anotherBrowser = createApp(buildContainer($overrides));
+        $gallery = $this->get($anotherBrowser, '/library/movies');
+        self::assertSame($loginRequired ? 302 : 200, $gallery->getStatusCode());
+
+        if (!$loginRequired) {
+            $connection = (string) $this->get($anotherBrowser, '/connect')->getBody();
+            self::assertStringContainsString('Reconnect to Plex', $connection);
+            self::assertStringNotContainsString('Disconnect from Plex</button>', $connection);
+            self::assertStringNotContainsString('/logout', (string) $gallery->getBody());
+            $disconnect = $this->postForm($anotherBrowser, '/plex/connection/sign-out', []);
+            self::assertSame(403, $disconnect->getStatusCode());
+            self::assertSame('the-owners-token', (new PlexConnectionStore($this->dataDir))->token());
+
+            putenv('PLEX_LOGIN_REQUIRED=TRUE');
+            $secured = createApp(buildContainer($overrides));
+            self::assertSame('/login', $this->get($secured, '/library/movies')->getHeaderLine('Location'));
+        }
     }
 
     public function testAbandonedSignInLeavesAnExistingConnectionAlone(): void

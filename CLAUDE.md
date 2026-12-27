@@ -91,13 +91,12 @@ GitHub Release that powers the in-app update notice. Don't edit it outside
   store on first start and is never consulted again — a variable still set
   afterwards is reported to the user as superseded, never obeyed. Never call
   `getenv()` deep in the code, and never add a second source for a setting.
-  - Three exceptions. The Plex token comes from the connection store written by
+  - The Plex token comes from the connection store written by
     signing in to Plex. `DATA_DIR`, `POSTERS_DIR`, `SESSION_DIR`,
     `DISPLAY_ERRORS`, `UPDATE_REPO`, and `POSTER_SOURCE_URL` stay on the
     environment — the first locates the store itself, and the rest have to work
     when the store does not.
-  - **`PLEX_SERVER_URL` is the third, and it is a security control, not a
-    structural quirk.** Marquee admits the Plex account that owns the configured
+  - **`PLEX_SERVER_URL` is a security control.** Marquee admits the Plex account that owns the configured
     server, so the address decides who gets in; setting it takes host access,
     and that access is the assertion stopping a stranger claiming a publicly
     reachable install. It is read from the environment on *every* boot — never
@@ -105,7 +104,10 @@ GitHub Release that powers the in-app update notice. Don't edit it outside
     reported as superseded. Moving it into the store was tried: replacing the
     property cost a first-run claim code, a rate limiter, a probe, and a
     middleware, and was reverted. Don't re-add the case for consistency.
-  - Any other new setting means a new `SettingKey` case. Its default lives there;
+  - `PLEX_LOGIN_REQUIRED` is also host-controlled. Only an explicit `false`
+    disables the browser login, and the existing owner check still protects
+    linking or renewing the persistent Plex connection.
+  - Other new settings use a new `SettingKey` case. Its default lives there;
     its floor or fallback stays in the config object that owns the meaning.
   - **Which variables the docs name is itself under test.** `DATA_DIR` and
     `POSTERS_DIR` are deliberately absent from every user-facing page so that

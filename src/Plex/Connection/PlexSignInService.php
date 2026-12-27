@@ -12,10 +12,8 @@ use App\Support\Session\SessionInterface;
 /**
  * Drives signing in to Plex: start a request, poll it to completion, sign out.
  *
- * Signing in to Plex is how Marquee is entered, so a completed sign-in produces
- * two things from one approval — the token Marquee acts with, and the session
- * the browser is trusted by. They are produced together here and destroyed
- * separately: logging out ends the session, disconnecting forgets the token.
+ * An approved sign-in saves the token Marquee acts with and establishes a
+ * browser session when the installation requires one.
  *
  * The outstanding request lives in the session and nowhere else, and polling
  * takes no identifier from the caller. That is what binds a sign-in to the

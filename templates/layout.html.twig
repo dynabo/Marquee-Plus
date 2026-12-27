@@ -124,10 +124,10 @@
                              role="menu" aria-label="More actions"
                              @keydown.escape="moreOpen = false; $refs.moreTrigger.focus()"
                              @click="moreOpen = false; $refs.moreTrigger.focus()" style="display:none">
-                            {{ nav.overflow_links(nav_current|default(''), signed_in()) }}
+                            {{ nav.overflow_links(nav_current|default(''), plex_login_required and signed_in()) }}
                         </div>
                     </div>
-                    {% if signed_in() %}
+                    {% if not plex_login_required or signed_in() %}
                         {{ nav.connection_status(plex_connection(), nav_current|default('')) }}
                     {% endif %}
                 </div>

@@ -6,8 +6,7 @@
 > CVE-2026-109619 ("PHP2Shell"), critical flaws that allow remote code
 > execution without logging in. 2.15.1 moved to PHP 8.5.12, and later releases
 > build on the official PHP image, so each new release carries the newest PHP
-> security fixes. Your settings and posters are unaffected: run
-> `docker compose pull` and then `docker compose up -d`.
+> security fixes. See [Updating](#updating) to rebuild this fork.
 
 Marquee is a self-hosted web app for managing your Plex posters: Movies, TV
 Shows, TV Seasons and Collections.
@@ -92,39 +91,31 @@ built spec-first with [OpenSpec](https://github.com/Fission-AI/OpenSpec).
 
 ## Quick start (Docker Compose)
 
-**1. Create a `docker-compose.yml`:**
+**1. Configure this fork.** Download and extract the [latest release](https://github.com/dynabo/Marquee-without-auth/releases/latest).
+Create a `.env` file beside the included
+[`docker-compose.yml`](docker-compose.yml). Replace the example address with
+your Plex server's address.
 
-```yaml
-services:
-  marquee:
-    image: bozodev/marquee:latest
-    container_name: marquee
-    ports:
-      - "1818:80"                     # http://<host>:1818
-    environment:
-      PUID: "1000"                    # match your host user (id -u)
-      PGID: "1000"                    # match your host group (id -g)
-      TZ: "Etc/UTC"
-
-      # Your Plex server's address. Required, and read on every start.
-      PLEX_SERVER_URL: "http://192.168.1.10:32400"
-      # No token, no username, no password: you sign in to Plex from the app.
-    volumes:
-      - ./marquee/config:/config
-    restart: unless-stopped
+```dotenv
+PLEX_SERVER_URL=http://192.168.1.10:32400
+PLEX_LOGIN_REQUIRED=TRUE
+PUID=1000
+PGID=1000
+TZ=Etc/UTC
 ```
 
-That is the whole file. Everything else is on the **Settings** screen once
-Marquee is running.
+Set `PLEX_LOGIN_REQUIRED=FALSE` for one-time setup on a trusted network.
+Anyone with access to Marquee can then edit posters. Match `PUID` and `PGID`
+to the host user that owns `./marquee/config` and keep this directory across
+updates. It holds the Plex connection, settings and posters.
 
 **2. Start it:**
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
 
-**3. Open `http://<host>:1818` and sign in to Plex.** That one step is both your
-login and the connection to your server.
+**3. Open `http://<host>:1818` and link Plex** with the account that owns your server.
 
 **4. Go to Import from Plex** to pull in your posters.
 
@@ -383,6 +374,7 @@ what can't be a setting:
 | Variable | Description | Default |
 | --- | --- | --- |
 | `PLEX_SERVER_URL` | **Required.** Your Plex server's address, e.g. `http://10.0.0.5:32400`. Read on every start, so changing it is a compose edit and `docker compose up -d`. [Why it isn't a setting](#connecting-to-plex) | _(unset)_ |
+| `PLEX_LOGIN_REQUIRED` | In this fork, `TRUE` requires each browser to sign in as the Plex server owner. `FALSE` lets browsers manage posters using the persistent connection after the owner links the server once. Recreate the service to apply changes. | `TRUE` |
 | `PUID` / `PGID` | User / group id that owns the `/config` volume | `911` |
 | `TZ` | Timezone (e.g. `America/New_York`) | `Etc/UTC` |
 | `SESSION_DIR` | Where sessions are stored. The default survives container updates. Point it at `/tmp` if your `/config` is a network share whose file locking misbehaves; sessions then last only until the container is recreated. | `/config/sessions` |
@@ -425,10 +417,15 @@ separately, where you can clear it.
 
 ### Signing in
 
-**You open Marquee by signing in to Plex.** There is no Marquee username or
-password, and the login can't be turned off. Only the Plex account that owns your
-server is accepted. There are no user accounts or roles inside Marquee, by design:
-it is a single-user tool for managing your own posters.
+**Marquee requires Plex login by default.** Use the Plex account that owns your
+server. Marquee has no separate user accounts or roles.
+
+On a trusted network, set `PLEX_LOGIN_REQUIRED: "FALSE"` and run
+`docker compose up -d` to recreate the service. In a new installation, open
+Marquee and approve the connection once with the Plex server owner's account.
+Marquee keeps the connection in `/config` across container restarts and reuses a
+connection already saved there. Anyone who can reach Marquee in this mode can
+edit posters and send changes to Plex.
 
 plex.tv is only needed when you sign in. After that Marquee trusts its own session
 and talks to your Plex server directly, so a plex.tv outage can't lock you out of
@@ -438,7 +435,7 @@ The header shows the **connection status:** your Plex server's name with a green
 dot, or "Not connected" with an amber one. Select it to open the Plex Connection
 screen.
 
-**Two ways out, and they are not the same:**
+With Plex login enabled, you can log out or disconnect Plex:
 
 | | What it does | Scheduled imports |
 | --- | --- | --- |
@@ -447,6 +444,10 @@ screen.
 
 To fully revoke Marquee's access, disconnect here *and* remove Marquee from
 **Authorized Devices** in your Plex account settings.
+
+With Plex login disabled, the owner can renew a revoked credential with
+**Reconnect to Plex** on the Plex Connection screen. To disconnect the stored
+connection, set `PLEX_LOGIN_REQUIRED` to `TRUE`, recreate the service, and sign in.
 
 ### Connecting to Plex
 
@@ -503,8 +504,10 @@ token itself.
 
 ## Updating
 
+After updating the source files for this fork, rebuild the local image.
+
 ```bash
-docker compose pull
+docker compose build --pull
 docker compose up -d
 ```
 
@@ -566,19 +569,12 @@ on once you have signed in.
 
 </details>
 
-### Image tags
+### Pinning a release
 
-| Tag | Built from | Use for |
-| --- | --- | --- |
-| `bozodev/marquee:latest` | the `main` branch (always) | production |
-| `bozodev/marquee:dev` | the `dev` branch | testing upcoming changes |
-| `bozodev/marquee:<version>` | a push to `main` that bumps the `VERSION` file | pinning a specific release |
-
-Images are built and pushed by GitHub Actions once CI passes
-(`.github/workflows/docker-publish.yml`). Bumping `VERSION` and merging to `main`
-publishes both `:<version>` and `:latest` and creates the matching git tag and
-GitHub Release. See
-[`docs/development-workflow.md`](docs/development-workflow.md#promoting--releasing).
+Choose a tag from [GitHub Releases](https://github.com/dynabo/Marquee-without-auth/releases)
+and build its source with the included Compose file. Compose checks this fork
+for updates when you enable update checks in Settings. Keep the same
+`./marquee/config` directory and `.env` file when switching releases.
 
 ## FAQ
 
@@ -840,10 +836,10 @@ Yes. Marquee is responsive and installable as a PWA.
 
 ## Security considerations
 
-Only the Plex account that owns your server can open Marquee, and the login can't be
-disabled. Anyone who gets past it acts with your stored Plex connection: they can
-overwrite artwork, delete posters and disconnect the install. Treat a signed-in browser
-as you would the Plex account itself.
+By default, only the Plex server owner can sign in to Marquee. Every browser
+with access acts with your stored Plex connection and can overwrite or delete
+artwork. Use `PLEX_LOGIN_REQUIRED: "FALSE"` only where everyone who can reach the
+app may edit your posters.
 
 **What you should do**
 

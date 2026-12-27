@@ -29,11 +29,15 @@ use App\Tests\Support\FakePosterSource;
 use App\Tests\Support\MakesImages;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\TestWith;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
 final class ChangePosterTest extends AppTestCase
 {
     use MakesImages;
+
+    // The HTTP client is mocked. A public IP also keeps the address check offline.
+    private const POSTER_URL = 'https://93.184.216.34/p.png';
 
     private string $postersDir;
     private string $dataDir;
@@ -65,16 +69,19 @@ final class ChangePosterTest extends AppTestCase
         $this->removeDir($this->dataDir);
     }
 
-    public function testChangeFromUrlReplacesAndPushes(): void
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testChangeFromUrlReplacesAndPushes(bool $loginRequired): void
     {
         $writer = new FakePlexPosterWriter();
         $http = $this->createMock(ClientInterface::class);
         $http->method('request')->willReturn(new Response(200, [], $this->pngBytes(2, 3)));
 
-        $app = $this->makeSignedInApp(
+        $app = $this->makeConnectedApp(
             [
                 'POSTERS_DIR' => $this->postersDir,
                 'DATA_DIR' => $this->dataDir,
+                'PLEX_LOGIN_REQUIRED' => $loginRequired ? 'TRUE' : 'FALSE',
             ],
             [
                 ClientInterface::class => static fn (): ClientInterface => $http,
@@ -82,10 +89,19 @@ final class ChangePosterTest extends AppTestCase
             ],
         );
 
-        $response = $this->postForm($app, '/library/movies/change/url', [
+        if ($loginRequired) {
+            $this->signIn($app);
+        }
+
+        $form = [
             'filename' => 'Solaris.jpg',
-            'url' => 'https://example.com/p.png',
-        ]);
+            'url' => self::POSTER_URL,
+        ];
+        $rejected = $this->postFormWithoutToken($app, '/library/movies/change/url', $form);
+        self::assertSame(403, $rejected->getStatusCode());
+        self::assertSame([], $writer->uploaded);
+
+        $response = $this->postForm($app, '/library/movies/change/url', $form);
 
         self::assertSame(302, $response->getStatusCode());
         self::assertSame($this->pngBytes(2, 3), file_get_contents($this->postersDir . '/movies/Solaris.jpg'));
@@ -143,7 +159,7 @@ final class ChangePosterTest extends AppTestCase
 
         $response = $this->postForm($app, '/library/movies/change/url', [
             'filename' => 'Solaris.jpg',
-            'url' => 'https://example.com/p.png',
+            'url' => self::POSTER_URL,
         ]);
 
         self::assertSame(302, $response->getStatusCode());
@@ -380,7 +396,7 @@ final class ChangePosterTest extends AppTestCase
      *
      * @return array{status: string, message: string}
      */
-    private function changeAskingForJson(array $overrides, string $url = 'https://example.com/p.png'): array
+    private function changeAskingForJson(array $overrides, string $url = self::POSTER_URL): array
     {
         $session = new ArraySession();
         $app = $this->makeSignedInApp(

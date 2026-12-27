@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Auth\PlexConnectionMiddleware;
 use App\Auth\SessionAuthenticator;
+use App\Config\AuthConfig;
 use App\Plex\Connection\PlexConnectionState;
 use App\Plex\Connection\PlexConnectionStatus;
 use App\Plex\Connection\PlexSignInException;
@@ -47,6 +48,7 @@ final class PlexConnectionController
         private readonly SupersededEnvironment $superseded,
         private readonly Flash $flash,
         private readonly SessionInterface $session,
+        private readonly AuthConfig $config,
     ) {
     }
 
@@ -64,21 +66,20 @@ final class PlexConnectionController
      */
     public function login(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        if ($this->authenticator->isAuthenticated()) {
+        if (!$this->config->plexLoginRequired || $this->authenticator->isAuthenticated()) {
             return $response
                 ->withHeader('Location', PlexConnectionMiddleware::CONNECTION_PATH)
                 ->withStatus(302);
         }
 
-        return $this->screen($response, signedIn: false, connection: $this->status->current());
+        return $this->screen($response, connectionView: false, connection: $this->status->current());
     }
 
     /**
      * The Plex connection.
      *
-     * Only ever reached with a session: the authentication gate turns anyone
-     * else away, which is what sends a signed-out visitor to `/login` rather
-     * than leaving them here.
+     * The authentication gate requires a signed-in browser when Plex login is
+     * enabled. With login disabled, this is also the first-run setup screen.
      *
      * This one asks Plex its name rather than using the cached one — it exists
      * to describe the connection, and it is where a user lands when something is
@@ -86,7 +87,7 @@ final class PlexConnectionController
      */
     public function show(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        return $this->screen($response, signedIn: true, connection: $this->status->refresh());
+        return $this->screen($response, connectionView: true, connection: $this->status->refresh());
     }
 
     /**
@@ -94,11 +95,11 @@ final class PlexConnectionController
      */
     private function screen(
         ResponseInterface $response,
-        bool $signedIn,
+        bool $connectionView,
         PlexConnectionState $connection,
     ): ResponseInterface {
         return $this->twig->render($response, 'connect.html.twig', [
-            'signed_in' => $signedIn,
+            'connection_view' => $connectionView,
             'connection' => $connection,
             'flash' => $this->flash->pull(),
             // Only meaningful once connected — while the gate is up there is no
@@ -146,7 +147,7 @@ final class PlexConnectionController
             // to travel with it. Deliberately unnamed: configuration is resolved
             // once when the container is built, so this request still holds the
             // pre-sign-in view and could not name the server without lying.
-            $this->flash->add('success', 'Signed in to Plex.');
+            $this->flash->add('success', $this->config->plexLoginRequired ? 'Signed in to Plex.' : 'Plex connection saved.');
         }
 
         // Only the status, for the same reason.
@@ -164,6 +165,13 @@ final class PlexConnectionController
      */
     public function signOut(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
+        if (!$this->config->plexLoginRequired) {
+            return $this->json(
+                $response->withStatus(403),
+                ['error' => 'Enable Plex login to disconnect this installation.'],
+            );
+        }
+
         $this->signIn->signOut();
         $this->flash->add('success', 'Disconnected from Plex. Scheduled imports have stopped.');
 

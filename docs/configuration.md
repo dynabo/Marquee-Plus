@@ -151,8 +151,8 @@ whenever the install already exists.
 A few variables stay on the environment permanently. They are not seeded, are
 never reported as superseded, and are not in the table above.
 
-The ones an ordinary install may need — `PUID`, `PGID`, `TZ`, `PLEX_SERVER_URL`,
-and `SESSION_DIR` — are documented in
+The ones an ordinary install may need, `PUID`, `PGID`, `TZ`, `PLEX_SERVER_URL`,
+`PLEX_LOGIN_REQUIRED`, and `SESSION_DIR`, are documented in
 [the README](../README.md#configuration).
 
 The rest exist for the development loop, or have to work when the settings store

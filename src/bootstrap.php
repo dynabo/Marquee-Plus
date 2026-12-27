@@ -218,6 +218,7 @@ function buildContainer(array $overrides = []): Container
         },
         Twig::class => static function (
             AppConfig $config,
+            AuthConfig $authConfig,
             CsrfGuard $csrf,
             SessionAuthenticator $auth,
             PlexConnectionStatus $connection,
@@ -228,6 +229,7 @@ function buildContainer(array $overrides = []): Container
             $twig->getEnvironment()->addGlobal('site_title', $config->siteTitle);
             $twig->getEnvironment()->addGlobal('app_name', AppConfig::APP_NAME);
             $twig->getEnvironment()->addGlobal('app_version', readVersion());
+            $twig->getEnvironment()->addGlobal('plex_login_required', $authConfig->plexLoginRequired);
 
             // Cache-busting asset URLs: append the file's mtime so a changed
             // stylesheet or script is a new URL that defeats every cache layer.
@@ -263,8 +265,6 @@ function buildContainer(array $overrides = []): Container
             // whole application whenever the server was down — the same reason
             // the connection gate reads configuration only.
             //
-            // Templates call it only inside `signed_in()`, so an anonymous
-            // request never reaches it.
             $twig->getEnvironment()->addFunction(new TwigFunction(
                 'plex_connection',
                 static fn (): PlexConnectionState => $connection->current(),
@@ -322,10 +322,8 @@ function createApp(?Container $container = null): App
     // routing, which wraps auth, which wraps the Plex gate, which wraps body
     // parsing, which wraps the CSRF check and the handler.
     //
-    // Auth outside the gate is deliberate: an anonymous visitor is sent to log
-    // in before being asked to connect Plex. The other order would expose the
-    // connection screen, and its sign-in action, to anyone who can reach the
-    // host.
+    // Auth outside the gate sends anonymous visitors to login first when
+    // required. The Plex gate handles setup independently in either mode.
     //
     // The CSRF check is innermost, which is what puts it *inside* body parsing:
     // it reads the token from the parsed body, so it cannot run before the body

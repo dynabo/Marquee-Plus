@@ -6,13 +6,13 @@ namespace App\Config;
 
 use App\Settings\SettingKey;
 use App\Settings\SettingsStore;
+use App\Support\Env;
 
 /**
  * Immutable authentication configuration, built once at bootstrap.
  *
- * There is no credential here. Marquee is entered by signing in to Plex as the
- * account that owns the configured server, so the only setting left is how long
- * a session lasts.
+ * The host controls whether browsers must sign in. The session duration comes
+ * from the settings store, and Plex credentials live in the connection store.
  *
  * `AUTH_USERNAME`, `AUTH_PASSWORD`, and `AUTH_BYPASS` are no longer read here.
  * They are still reported to the user as retired — see
@@ -37,6 +37,7 @@ final class AuthConfig
 
     public function __construct(
         public readonly int $sessionDuration,
+        public readonly bool $plexLoginRequired = true,
     ) {
     }
 
@@ -44,6 +45,7 @@ final class AuthConfig
     {
         return new self(
             sessionDuration: max(self::MINIMUM_DURATION, $store->int(SettingKey::SessionDuration)),
+            plexLoginRequired: strtolower(trim(Env::str('PLEX_LOGIN_REQUIRED', 'true'))) !== 'false',
         );
     }
 }

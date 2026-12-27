@@ -54,6 +54,7 @@ abstract class AppTestCase extends TestCase
             'AUTH_USERNAME' => '',
             'AUTH_PASSWORD' => '',
             'AUTH_BYPASS' => '',
+            'PLEX_LOGIN_REQUIRED' => 'TRUE',
             'SESSION_DURATION' => '3600',
             'DATA_DIR' => sys_get_temp_dir() . '/marquee-test-data',
             'DISPLAY_ERRORS' => 'false',

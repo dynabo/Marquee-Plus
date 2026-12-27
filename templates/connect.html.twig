@@ -3,21 +3,22 @@
 {# Suppresses the header's own link, which would point at this page. #}
 {% set nav_current = 'connect' %}
 
-{% block title %}{{ signed_in ? 'Plex Connection' : 'Sign in' }} · {{ site_title }}{% endblock %}
+{% block title %}{{ connection_view ? 'Plex Connection' : 'Sign in' }} · {{ site_title }}{% endblock %}
 
 {# No navigation for a visitor who has not signed in: there is nothing behind it
    they may reach, and a header full of dead links is the first thing they would
    see of Marquee. #}
-{% block nav %}{% if signed_in %}{{ parent() }}{% endif %}{% endblock %}
+{% set show_navigation = connection_view and (plex_login_required or connection.isConnected) %}
+{% block nav %}{% if show_navigation %}{{ parent() }}{% endif %}{% endblock %}
 
 {% block content %}
     {# Only once connected, and only for someone who may use the gallery. While
        the gate is up the link would bounce straight back here. #}
-    {% if signed_in and connection.isConnected %}
+    {% if connection_view and connection.isConnected %}
         <p><a class="search__clear" href="{{ back_url }}">&larr; Back to gallery</a></p>
     {% endif %}
 
-    <h1>{{ signed_in ? 'Plex Connection' : 'Sign in to Marquee' }}</h1>
+    <h1>{{ connection_view ? 'Plex Connection' : 'Sign in to Marquee' }}</h1>
 
     {% if flash %}
         <p class="alert alert--{{ flash.type }}" role="alert">{{ flash.message }}</p>
@@ -38,7 +39,7 @@
                 address, so this has to be fixed before Marquee can check who
                 owns your server.
             </p>
-        {% elseif signed_in and connection.isConnected %}
+        {% elseif connection_view and connection.isConnected %}
             <p class="plex-connection__server">
                 <strong>Connected to {{ connection.serverName ?? 'Plex' }}</strong>
             </p>
@@ -47,33 +48,29 @@
                 connection.
             </p>
 
-            {# The two exits, named and contrasted rather than one described and
-               the other waved at. This said "Logging out does neither", which
-               asked the reader to hold two consequences in mind and map a
-               pronoun back onto them; naming each subject is what makes the
-               difference legible at a glance.
-
-               Naming the action is not enough either. Disconnecting looks like
-               the tidy way to leave, and nothing about the word says it stops
-               imports running on a schedule nobody is watching, or takes the
-               live half of a wall someone may be looking at across the room. #}
-            <p class="stats">
-                <strong>Disconnecting</strong> forgets this connection. Marquee
-                stops working until someone signs in to Plex again, scheduled
-                auto-imports stop, and the Poster Wall keeps the posters you
-                have already imported but stops showing what is playing.
-            </p>
-            <p class="stats">
-                <strong>Logging out</strong> only ends your session in this
-                browser. The connection stays, so scheduled auto-imports and the
-                Poster Wall carry on.
-            </p>
-            <form method="post" action="/plex/connection/sign-out">
-                {{ csrf_field() }}
-                <button type="submit" class="btn btn--danger">Disconnect from Plex</button>
-            </form>
+            {% if plex_login_required %}
+                <p class="stats">
+                    <strong>Disconnecting</strong> forgets this connection. Marquee
+                    stops working until someone signs in to Plex again, scheduled
+                    auto-imports stop, and the Poster Wall keeps the posters you
+                    have already imported but stops showing what is playing.
+                </p>
+                <p class="stats">
+                    <strong>Logging out</strong> only ends your session in this
+                    browser. The connection stays, so scheduled auto-imports and the
+                    Poster Wall carry on.
+                </p>
+                <form method="post" action="/plex/connection/sign-out">
+                    {{ csrf_field() }}
+                    <button type="submit" class="btn btn--danger">Disconnect from Plex</button>
+                </form>
+            {% else %}
+                <p class="stats">If the Plex credential expires, the server owner can reconnect here.</p>
+                {% set action_label = 'Reconnect to Plex' %}
+            {% endif %}
         {% else %}
-            {% if signed_in %}
+            {% set action_label = 'Sign in with Plex' %}
+            {% if connection_view %}
                 <p><strong>Plex is not connected.</strong></p>
                 <p class="stats">
                     Sign in with the Plex account that owns this server, so
@@ -84,6 +81,9 @@
                     Sign in with the Plex account that owns this server.
                 </p>
             {% endif %}
+        {% endif %}
+
+        {% if action_label is defined %}
             {# aria-disabled, not disabled: this button switches itself off in response
                to being pressed, and disabling a focused element drops focus to the
                document body — so pressing this by keyboard would send the user back to
@@ -91,7 +91,7 @@
                early on `busy`, so nothing is added here to refuse the second press. #}
             <button type="button" class="btn btn--accent"
                     @click="signIn()" :aria-disabled="busy ? 'true' : 'false'"
-                    x-text="busy ? 'Waiting for Plex…' : 'Sign in with Plex'">Sign in with Plex</button>
+                    x-text="busy ? 'Waiting for Plex…' : '{{ action_label }}'">{{ action_label }}</button>
         {% endif %}
 
         {# Shown only when the popup was blocked, so the flow still completes. #}
@@ -136,9 +136,9 @@
     {% if superseded.has('AUTH_BYPASS') %}
         <div class="alert alert--warning plex-connection__obsolete" role="status">
             <p><strong><code>AUTH_BYPASS</code> no longer disables the login.</strong>
-               Marquee is now opened by signing in to Plex, and only the account
-               that owns your Plex server can do it. There is no way to turn the
-               login off.</p>
+               Use <code>PLEX_LOGIN_REQUIRED</code> to choose whether browsers
+               must sign in. The Plex server owner approves the connection in
+               either mode.</p>
             <p>Delete <code>AUTH_BYPASS</code> from your compose file and run
                <code>docker compose up -d</code>. The Poster Wall is unaffected —
                it still runs on an unattended display without anyone signing in.</p>
@@ -167,7 +167,7 @@
         <div class="alert alert--warning plex-connection__obsolete" role="status">
             <p><strong>Some settings in your compose file are no longer read.</strong>
                Marquee keeps its configuration for you now — change them in
-               {% if signed_in %}<a href="/settings">Settings</a>{% else %}Settings, once you are signed in{% endif %}.
+               {% if show_navigation %}<a href="/settings">Settings</a>{% else %}Settings after setup{% endif %}.
                The values you had set were carried over, so nothing has changed
                about how it behaves.</p>
             <p>These are the ones still in your environment:</p>

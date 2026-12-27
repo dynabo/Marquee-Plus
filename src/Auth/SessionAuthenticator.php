@@ -76,6 +76,12 @@ final class SessionAuthenticator
      */
     public function establish(): void
     {
+        // Linking the server in shared mode grants no browser a login that
+        // could survive the operator turning login back on.
+        if (!$this->config->plexLoginRequired) {
+            return;
+        }
+
         $this->session->regenerate();
 
         $this->session->set(self::KEY_AUTHENTICATED, true);

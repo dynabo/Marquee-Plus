@@ -139,9 +139,11 @@ final class AuthMiddlewareTest extends TestCase
 
     private function gate(string $path, SpySession $session): ResponseInterface
     {
+        $config = new AuthConfig(sessionDuration: 3600);
         $middleware = new AuthMiddleware(
-            new SessionAuthenticator(new AuthConfig(sessionDuration: 3600), $session),
+            new SessionAuthenticator($config, $session),
             $session,
+            $config,
         );
 
         $handler = new class () implements RequestHandlerInterface {

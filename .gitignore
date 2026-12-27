@@ -10,6 +10,8 @@ composer.phar
 
 # Runtime data (mounted volume in production)
 /config/
+/marquee/config/
+/.env
 
 # Editors / OS
 .DS_Store
