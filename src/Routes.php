@@ -31,6 +31,7 @@ function registerRoutes(App $app): void
 {
     $app->get('/health', HealthController::class);
     $app->get('/manifest.webmanifest', ManifestController::class);
+    $app->get('/brand-icon', [ManifestController::class, 'icon']);
     $app->get('/version', VersionController::class);
 
     $app->get('/logout', [AuthController::class, 'logout']);

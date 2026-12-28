@@ -256,6 +256,7 @@ function buildContainer(array $overrides = [], ?ServerProfile $server = null): C
             ServerProfile $server,
             Container $container,
             Translator $translator,
+            SettingsStore $settings,
         ): Twig {
             $twig = Twig::create(dirname(__DIR__) . '/templates', ['cache' => false]);
             // `site_title` names this install and is user-configurable;
@@ -276,6 +277,11 @@ function buildContainer(array $overrides = [], ?ServerProfile $server = null): C
             $twig->getEnvironment()->addFunction(new TwigFunction('tr', $translator->text(...)));
             $twig->getEnvironment()->addGlobal('interface_language', $translator->language);
             $twig->getEnvironment()->addGlobal('browser_messages', $translator->browserMessages());
+            $appearance = $settings->appearance();
+            $twig->getEnvironment()->addGlobal('theme_colors', $appearance->colors);
+            $twig->getEnvironment()->addGlobal('theme_variables', $appearance->variables());
+            $twig->getEnvironment()->addGlobal('theme_icon', $appearance->icon($server->prefix));
+            $twig->getEnvironment()->addGlobal('custom_logo', $appearance->logo !== '');
             $twig->getEnvironment()->addGlobal('site_title', $config->siteTitle);
             $twig->getEnvironment()->addGlobal('app_name', AppConfig::APP_NAME);
             $twig->getEnvironment()->addGlobal('app_version', readVersion());

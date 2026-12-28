@@ -4,7 +4,7 @@
     {% set active_index = server.second ? 1 : 0 %}
 {% endif %}
 <!DOCTYPE html>
-<html lang="{{ interface_language }}"{% if server.dual %} data-server-path="{{ server_path }}"{% endif %}>
+<html lang="{{ interface_language }}"{% if theme_variables %} data-themed{% endif %}{% if server.dual %} data-server-path="{{ server_path }}"{% endif %}>
 <head>
     <meta charset="utf-8">
     {# `interactive-widget=resizes-content` is load-bearing for the pinned mobile
@@ -16,7 +16,6 @@
        which is the coordinate space the sticky toolbar and the fixed bottom tab
        bar both need. Honoured by Chrome; iOS Safari ignores it, harmlessly. #}
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-    <meta name="theme-color" content="#1c1e24">
     {# Where the scripts read the token from. Forms carry it as a field; the
        fetch calls that build their own body have no form to draw from, so they
        send it as a header and take it from here. #}
@@ -29,27 +28,25 @@
     <meta name="apple-mobile-web-app-title" content="{{ app_name }}">
     <title>{% if server.dual %}{{ badges[active_index].alongside(badges[1 - active_index]) }} · {% endif %}{% block title %}{{ site_title }}{% endblock %}</title>
     <link rel="stylesheet" href="{{ asset('/assets/app.css') }}">
-    <link rel="manifest" href="/manifest.webmanifest">
-    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+    <link rel="manifest" href="{{ server_path }}/manifest.webmanifest">
+    {% include 'partials/_appearance_head.html.twig' %}
     {% if interface_language == 'fr' %}
         <script type="application/json" id="translations">{{ browser_messages|json_encode(15)|raw }}</script>
     {% endif %}
     <script defer src="{{ asset('/assets/i18n.js') }}"></script>
     <script defer src="{{ asset('/assets/gallery.js') }}"></script>
     <script defer src="{{ asset('/assets/alpine.min.js') }}"></script>
+    <script defer src="{{ asset('/assets/appearance.js') }}"></script>
     <script defer src="{{ asset('/assets/app.js') }}"></script>
 </head>
 <body>
     <header class="topbar">
         <a class="brand" href="{{ server_path }}/">
-            <svg class="brand__logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-                <rect width="64" height="64" rx="12" fill="#1c1e24"/>
-                <rect x="12" y="16" width="17" height="32" rx="3" fill="#b9800c" transform="rotate(-10 20.5 32)"/>
-                <rect x="35" y="16" width="17" height="32" rx="3" fill="#b9800c" transform="rotate(10 43.5 32)"/>
-                <rect x="21" y="15" width="22" height="34" rx="3" fill="#e5a00d"/>
-                <path d="M27.80 26.98 L27.80 37.02 Q27.80 38.80 29.32 37.88 L37.59 32.85 Q39.00 32.00 37.59 31.15 L29.32 26.12 Q27.80 25.20 27.80 26.98 Z" fill="#1c1e24"/>
-            </svg>
+            {% if custom_logo %}
+                <img class="brand__logo" src="{{ theme_icon }}" width="36" height="36" alt="">
+            {% else %}
+                {% include 'partials/_brand_mark.html.twig' %}
+            {% endif %}
             <span>{{ site_title }}</span>
         </a>
         {% block nav %}

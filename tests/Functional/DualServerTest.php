@@ -26,6 +26,7 @@ use App\Plex\PlexBackgroundWriter;
 use App\Plex\PlexException;
 use App\Plex\PlexPosterWriter;
 use App\Poster\Edit\CopyDestination;
+use App\Settings\SettingsStore;
 use App\Tests\AppTestCase;
 use App\Tests\Support\FakePlexPosterWriter;
 use App\Tests\Support\MakesImages;
@@ -125,6 +126,23 @@ final class DualServerTest extends AppTestCase
         self::assertSame('other-owner', $config->token);
         putenv('PLEX_SERVER_URL_2');
         self::assertSame(404, handleRequest($root)->getStatusCode());
+    }
+
+    public function testBrandingFollowsTheServerEvenBeforeSigningIn(): void
+    {
+        $logo = $this->pngBytes(64, 64);
+        $settings = new SettingsStore($this->dir . '/server-2');
+        $settings->setMany(['theme_accent' => '#00ccff', 'theme_logo' => base64_encode($logo)]);
+        putenv('PLEX_LOGIN_REQUIRED=TRUE');
+        $factory = new ServerRequestFactory();
+        $url = $settings->appearance()->icon('/server-2');
+        $login = (string) handleRequest($factory->createServerRequest('GET', '/server-2/login'))->getBody();
+        self::assertStringContainsString('--accent: #00ccff;', $login);
+        self::assertStringContainsString('rel="icon" href="' . $url . '"', $login);
+        self::assertSame($logo, (string) handleRequest($factory->createServerRequest('GET', $url))->getBody());
+        $first = (string) handleRequest($factory->createServerRequest('GET', '/login'))->getBody();
+        self::assertStringContainsString('/assets/favicon.svg', $first);
+        self::assertStringNotContainsString($url, $first);
     }
 
     public function testDuplicateNamesStayDistinctInTheSelectorAndTab(): void

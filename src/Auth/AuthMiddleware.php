@@ -43,6 +43,7 @@ final class AuthMiddleware implements MiddlewareInterface
         self::SIGN_IN_PATH,
         '/logout',
         '/manifest.webmanifest',
+        '/brand-icon',
         '/plex/connection/sign-in',
         '/plex/connection/status',
         '/wall',
@@ -76,7 +77,7 @@ final class AuthMiddleware implements MiddlewareInterface
      *
      * @var list<string>
      */
-    public const SESSIONLESS_PATHS = ['/health', '/manifest.webmanifest', '/wall'];
+    public const SESSIONLESS_PATHS = ['/health', '/manifest.webmanifest', '/brand-icon', '/wall'];
 
     /** @var list<string> */
     public const SESSIONLESS_PREFIXES = ['/assets/', '/wall/'];

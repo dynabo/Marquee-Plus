@@ -57,6 +57,11 @@ final class SettingsStore
     {
     }
 
+    public function appearance(): Appearance
+    {
+        return new Appearance($this->load());
+    }
+
     public function string(SettingKey $key): string
     {
         $value = $this->load()[$key->value] ?? null;

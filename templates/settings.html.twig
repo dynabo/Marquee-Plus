@@ -21,7 +21,7 @@
            {{ errors|length == 1 ? tr('field marked below') : tr('fields marked below') }}.</p>
     {% endif %}
 
-    <form method="post" action="{{ server_path }}/settings" class="settings__form">
+    <form method="post" action="{{ server_path }}/settings" class="settings__form" enctype="multipart/form-data">
         {{ csrf_field() }}
 
         <section class="panel form-section">
@@ -52,6 +52,8 @@
             {{ form.number('max_file_size', tr('Maximum upload size'), values.max_file_size, 1, 100,
                            errors.max_file_size|default(null), null, tr('MB')) }}
         </section>
+
+        {% include 'partials/_appearance.html.twig' %}
 
         <section class="panel form-section">
             <h2 class="form-section__title">Plex</h2>

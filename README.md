@@ -78,9 +78,15 @@ detects storage problems but cannot recover lost files.
 - **French interface.** Choose **Settings → Language → Français** below **Site title**.
   Each server saves its own preference. Plex titles and custom server names stay
   as supplied.
+- **Appearance.** In **Settings → Appearance**, pick a preset or click a color
+  circle to set the page, panels and accent. Drag the color selector or enter HEX
+  or RGB values. The preview updates as you edit. Upload a PNG, JPEG or WebP
+  logo (up to 2 MB, 2048 × 2048 pixels) for the header and favicon. Select
+  **Original** to reset colors or **Restore the original logo** to remove an upload.
+  Save settings to apply the changes to the current server, including its wall.
 - **Wider gallery.** Desktop screens from 1280 pixels show eight posters per row.
   Short rows stay centered and smaller screens adapt to the available space.
-  The gold **Clear search** link restores the current gallery.
+  The highlighted **Clear search** link restores the current gallery.
 - **Series sets.** Search from a show, a linked season or **Related posters**.
   Compare the series cover and available season posters side by side, see which
   seasons are missing and apply the checked artwork in one step. A separate

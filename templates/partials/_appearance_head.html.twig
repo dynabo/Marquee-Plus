@@ -1,0 +1,6 @@
+<meta name="theme-color" content="{{ theme_colors.theme_background }}">
+    <link rel="icon" href="{{ theme_icon }}" type="{{ custom_logo ? 'image/png' : 'image/svg+xml' }}">
+    <link rel="apple-touch-icon" href="{{ custom_logo ? theme_icon : '/assets/icons/apple-touch-icon.png' }}">
+    {% if theme_variables %}
+        <style>:root[data-themed] { {% for name, value in theme_variables %}--{{ name }}: {{ value }}; {% endfor %} }</style>
+    {% endif %}

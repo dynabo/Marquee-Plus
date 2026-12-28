@@ -58,6 +58,7 @@ final class PlexConnectionMiddleware implements MiddlewareInterface
         '/health',
         '/logout',
         '/manifest.webmanifest',
+        '/brand-icon',
         '/wall',
     ];
 

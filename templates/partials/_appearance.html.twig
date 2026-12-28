@@ -1,0 +1,83 @@
+{% import 'partials/_form.html.twig' as form %}
+{% set fields = {theme_background:tr('Page background'), theme_surface:tr('Panels'), theme_accent:tr('Accent color')} %}
+{% set palettes = [
+    [tr('Original'), '#1c1e24', '#282a2d', '#e5a00d'],
+    [tr('Ocean'), '#0c1826', '#162a40', '#41cbff'],
+    [tr('Forest'), '#0d201e', '#183431', '#69dfae'],
+    [tr('Plum'), '#20182c', '#342540', '#d2a3ff'],
+    [tr('Daylight'), '#edf0f5', '#ffffff', '#315acb']
+] %}
+<section class="panel form-section appearance" data-appearance>
+    <h2 class="form-section__title">{{ tr('Appearance') }}</h2>
+    <div class="theme-preview" aria-label="{{ tr('Theme preview') }}" role="img"
+         style="--sample-bg:{{ theme_colors.theme_background }};--sample-panel:{{ theme_colors.theme_surface }};--sample-accent:{{ theme_colors.theme_accent }}">
+        <div class="theme-preview__bar">
+            <span data-logo-mark{% if custom_logo %} hidden{% endif %}>{% include 'partials/_brand_mark.html.twig' %}</span>
+            <img data-logo-preview{% if custom_logo %} src="{{ theme_icon }}"{% else %} hidden{% endif %} alt="" width="36" height="36">
+            <strong>{{ values.site_title }}</strong>
+            <span class="theme-preview__button">{{ tr('Preview') }}</span>
+        </div>
+    </div>
+    <div class="theme-palettes" role="group" aria-label="{{ tr('Color themes') }}">
+        {% for palette in palettes %}
+            <button type="button" class="btn btn--small" data-palette="{{ palette|slice(1)|join(' ') }}">
+                <span style="background:linear-gradient(120deg,{{ palette[1] }} 33%,{{ palette[2] }} 33% 66%,{{ palette[3] }} 66%)"></span>{{ palette[0] }}
+            </button>
+        {% endfor %}
+    </div>
+    <div class="field">
+        <p class="field__hint">{{ tr('Select a circle to open the color picker or enter a HEX code.') }}</p>
+        <div class="theme-colors">
+            {% for key, label in fields %}
+                <div class="field">
+                    <label class="field__label" for="{{ key }}">{{ label }}</label>
+                    <div class="field__row">
+                        <button class="theme-swatch" type="button" data-color="{{ key }}" aria-label="{{ tr('Choose color') }} · {{ label }}"
+                                aria-expanded="false" aria-controls="color-picker" style="background-color:{{ theme_colors[key] }}"></button>
+                        <input class="input" type="text" name="{{ key }}" id="{{ key }}" value="{{ values[key] }}"
+                               maxlength="7" spellcheck="false" autocomplete="off" data-hex
+                               {% if errors[key] is defined %}aria-invalid="true" aria-describedby="{{ key }}-error"{% endif %}>
+                    </div>
+                    {{ form._message(key, errors[key]|default(null), null) }}
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+    <div id="color-picker" class="color-picker" hidden>
+        <div class="color-picker__header">
+            <strong data-color-label></strong>
+            <output data-picker-code></output>
+            <button type="button" class="btn btn--small" data-picker-close>{{ tr('Done') }}</button>
+        </div>
+        <div class="color-picker__plane" data-plane tabindex="0" role="group" aria-label="{{ tr('Saturation and brightness') }}"
+             aria-describedby="color-help">
+            <span></span>
+        </div>
+        <input type="range" min="0" max="360" step="1" class="color-picker__hue" data-hue aria-label="{{ tr('Hue') }}">
+        <div class="color-picker__channels">
+            {% for channel in [tr('Red'),tr('Green'),tr('Blue')] %}
+                <label class="field"><span class="field__label">{{ channel }}</span>
+                    <input type="number" class="input" data-rgb min="0" max="255" inputmode="numeric">
+                </label>
+            {% endfor %}
+        </div>
+        <p id="color-help" class="field__hint">{{ tr('Drag the circle or use the arrow keys to adjust saturation and brightness.') }}</p>
+    </div>
+    <div class="field">
+        <label for="theme_logo" class="field__label">{{ tr('Logo and favicon') }}</label>
+        <div class="theme-upload">
+            <label class="btn btn--small">
+                {{ tr('Choose a logo') }}
+                <input type="file" id="theme_logo" name="theme_logo" accept="image/png,image/jpeg,image/webp"
+                       {% if errors.theme_logo is defined %}aria-invalid="true"{% endif %}
+                       {{ form._describedby('theme_logo', errors.theme_logo|default(null), true) }}>
+            </label>
+            <span class="field__hint" data-filename-preview></span>
+        </div>
+        {{ form._message('theme_logo', errors.theme_logo|default(null), tr('PNG, JPEG or WebP up to 2 MB and 2048 × 2048 pixels. A square image works best.')) }}
+        <label class="checkbox" data-logo-reset{% if not custom_logo %} hidden{% endif %}>
+            <input class="checkbox__input" type="checkbox" name="remove_logo" value="1">
+            <span class="checkbox__label">{{ tr('Restore the original logo') }}</span>
+        </label>
+    </div>
+</section>

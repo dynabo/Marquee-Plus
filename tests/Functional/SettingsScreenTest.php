@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Auth\CsrfMiddleware;
+
 use function App\buildContainer;
 
 use App\Config\AuthConfig;
@@ -26,7 +28,11 @@ use App\Support\Session\ArraySession;
 use App\Support\Session\SessionInterface;
 use App\Tests\AppTestCase;
 use App\Tests\Support\FakePlexClient;
+use App\Tests\Support\MakesImages;
+use GuzzleHttp\Psr7\UploadedFile;
+use GuzzleHttp\Psr7\Utils;
 use Slim\App;
+use Slim\Psr7\Factory\ServerRequestFactory;
 
 /**
  * The settings screen: what it offers, what it refuses, and what the next
@@ -39,6 +45,8 @@ use Slim\App;
  */
 final class SettingsScreenTest extends AppTestCase
 {
+    use MakesImages;
+
     private string $dataDir = '';
 
     protected function setUp(): void
@@ -643,5 +651,94 @@ final class SettingsScreenTest extends AppTestCase
         self::assertStringContainsString('Choisissez une heure entre 00 et 23.', (string) $invalid->getBody());
         $this->postForm($app, '/settings', $this->form(['language' => 'en']));
         self::assertSame('en', $this->stored()->string(SettingKey::Language));
+    }
+
+    public function testThemePersistsAcrossPagesAndDoesNotRequireAnUpload(): void
+    {
+        $app = $this->screen();
+        $response = $this->postForm($app, '/settings', $this->form([
+            'theme_background' => 'F0F0FA', 'theme_surface' => '#FFFFFF', 'theme_accent' => '#1234aF', 'language' => 'fr',
+        ]));
+        self::assertSame(302, $response->getStatusCode());
+        $next = $this->nextRequest();
+        foreach (['/settings', '/library/movies', '/wall', '/plex'] as $path) {
+            $body = (string) $this->get($next, $path)->getBody();
+            self::assertStringContainsString('--bg: #f0f0fa;', $body);
+            self::assertStringContainsString('--accent: #1234af;', $body);
+            self::assertStringContainsString('--surface: #ffffff;', $body);
+            self::assertStringContainsString('--on-accent: #ffffff;', $body);
+            self::assertStringContainsString('--panel-ink: #000000;', $body);
+            self::assertStringContainsString('rel="icon" href="/brand-icon?v=', $body);
+        }
+        $settings = (string) $this->get($next, '/settings')->getBody();
+        self::assertStringContainsString('Couleur d’accent', $settings);
+        self::assertStringContainsString('Saturation et luminosité', $settings);
+        self::assertStringContainsString('value="#1234af"', $settings);
+        $svg = $this->get($next, '/brand-icon');
+        self::assertSame('image/svg+xml', $svg->getHeaderLine('Content-Type'));
+        self::assertStringContainsString('#1234af', (string) $svg->getBody());
+        $manifest = (string) $this->get($next, '/manifest.webmanifest')->getBody();
+        self::assertStringContainsString('"theme_color":"#f0f0fa"', $manifest);
+        $this->postForm($next, '/settings', $this->form());
+        self::assertSame('#1234af', $this->stored()->appearance()->colors['theme_accent']);
+    }
+
+    public function testUnsafeColorsRejectTheWholeSubmissionAndNeverReachCss(): void
+    {
+        $app = $this->screen();
+        $bad = '#112233;display:none';
+        $response = $this->postForm($app, '/settings', $this->form([
+            'theme_background' => $bad, 'theme_surface' => '#eeeeee', 'site_title' => 'Unsafe',
+        ]));
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('Enter a six-digit hex color', (string) $response->getBody());
+        self::assertSame('Marquee', $this->stored()->string(SettingKey::SiteTitle));
+        self::assertSame([], $this->stored()->appearance()->variables());
+        $this->stored()->setMany(['theme_background' => $bad]);
+        self::assertStringNotContainsString($bad, (string) $this->get($this->nextRequest(), '/settings')->getBody());
+    }
+
+    public function testLogoIsSanitizedAndSharedByHeaderFaviconAndWallUntilReset(): void
+    {
+        $app = $this->screen();
+        $bytes = $this->pngBytes(80, 40) . 'extra metadata';
+        $request = (new ServerRequestFactory())->createServerRequest('POST', '/settings')
+            ->withParsedBody($this->form() + [CsrfMiddleware::FIELD => $this->csrfToken($app)])
+            ->withUploadedFiles(['theme_logo' => new UploadedFile(Utils::streamFor($bytes), strlen($bytes), UPLOAD_ERR_OK)]);
+        self::assertSame(302, $app->handle($request)->getStatusCode());
+        $next = $this->nextRequest();
+        $url = $this->stored()->appearance()->icon('');
+        self::assertStringStartsWith('/brand-icon?v=', $url);
+        $page = (string) $this->get($next, '/settings')->getBody();
+        self::assertStringContainsString('<img class="brand__logo" src="' . $url . '"', $page);
+        self::assertStringContainsString('rel="icon" href="' . $url . '" type="image/png"', $page);
+        self::assertStringContainsString($url, (string) $this->get($next, '/wall')->getBody());
+        $icon = $this->get($next, $url);
+        self::assertSame('image/png', $icon->getHeaderLine('Content-Type'));
+        $png = (string) $icon->getBody();
+        self::assertStringNotContainsString('extra metadata', $png);
+        $image = imagecreatefromstring($png);
+        self::assertNotFalse($image);
+        self::assertSame(192, imagesx($image));
+        self::assertSame(192, imagesy($image));
+        self::assertSame(127, imagecolorat($image, 96, 1) >> 24);
+        self::assertSame(0, imagecolorat($image, 96, 96) >> 24);
+
+        $this->postForm($next, '/settings', $this->form(['remove_logo' => '1']));
+        self::assertSame('/assets/favicon.svg', $this->stored()->appearance()->icon(''));
+    }
+
+    public function testRejectedLogoLeavesOtherSettingsAlone(): void
+    {
+        $app = $this->screen();
+        foreach (['<svg onload="bad()"/>', $this->pngBytes(2049, 1), str_repeat('x', 2097153)] as $bytes) {
+            $request = (new ServerRequestFactory())->createServerRequest('POST', '/settings')
+                ->withParsedBody($this->form(['theme_accent' => '#4276ff']) + [CsrfMiddleware::FIELD => $this->csrfToken($app)])
+                ->withUploadedFiles(['theme_logo' => new UploadedFile(Utils::streamFor($bytes), strlen($bytes), UPLOAD_ERR_OK)]);
+            $response = $app->handle($request);
+            self::assertSame(200, $response->getStatusCode());
+            self::assertStringContainsString('Choose a valid PNG', (string) $response->getBody());
+            self::assertSame([], $this->stored()->appearance()->variables());
+        }
     }
 }

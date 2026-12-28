@@ -106,7 +106,7 @@ final class SettingsForm
      */
     public function values(): array
     {
-        return [
+        return $this->store->appearance()->colors + [
             self::FIELD_LANGUAGE => $this->store->string(SettingKey::Language) === 'fr' ? 'fr' : 'en',
             self::FIELD_SITE_TITLE => $this->store->string(SettingKey::SiteTitle),
             self::FIELD_PER_PAGE => (string) self::clamp(
@@ -164,6 +164,17 @@ final class SettingsForm
     public function submit(array $body, array $reportedLibraries): SettingsSubmission
     {
         $errors = [];
+        $colors = [];
+        foreach (array_keys(Appearance::DEFAULTS) as $field) {
+            if (!array_key_exists($field, $body)) {
+                continue;
+            }
+            $color = Appearance::hex($body[$field]);
+            if ($color === null) {
+                $errors[$field] = 'Enter a six-digit hex color, such as #E5A00D.';
+            }
+            $colors[$field] = $color ?? self::string($body, $field);
+        }
 
         $language = array_key_exists(self::FIELD_LANGUAGE, $body)
             ? self::string($body, self::FIELD_LANGUAGE)
@@ -227,7 +238,7 @@ final class SettingsForm
 
         $checked = self::strings($body, self::FIELD_EXCLUDED);
 
-        $values = [
+        $values = $colors + $this->store->appearance()->colors + [
             self::FIELD_LANGUAGE => $language,
             self::FIELD_SITE_TITLE => $title,
             self::FIELD_PER_PAGE => self::string($body, self::FIELD_PER_PAGE),
@@ -257,7 +268,7 @@ final class SettingsForm
             return SettingsSubmission::refused($values, $errors);
         }
 
-        return SettingsSubmission::accepted($values, [
+        return SettingsSubmission::accepted($values, $colors + [
             SettingKey::Language->value => $language,
             SettingKey::SiteTitle->value => $title,
             SettingKey::ImagesPerPage->value => $perPage,

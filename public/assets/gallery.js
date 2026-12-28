@@ -1766,6 +1766,7 @@
                     var self = this;
                     var form = target.querySelector('form[action$="/settings"]');
                     if (!form) { return; }
+                    window.bindAppearance(form);
                     form.addEventListener('submit', function (e) {
                         e.preventDefault();
                         self.saveSettings(form);

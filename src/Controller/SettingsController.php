@@ -10,6 +10,7 @@ use App\Plex\PlexFailureMessage;
 use App\Plex\PlexLibrary;
 use App\Poster\Wall\HiddenTitlesNotStored;
 use App\Poster\Wall\WallVisibility;
+use App\Settings\LogoUpload;
 use App\Settings\SettingsForm;
 use App\Settings\SettingsStore;
 use App\Settings\SupersededEnvironment;
@@ -18,6 +19,7 @@ use App\Support\LastCategory;
 use App\Support\Session\SessionInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\UploadedFileInterface;
 use Slim\Views\Twig;
 
 /**
@@ -70,13 +72,28 @@ final class SettingsController
     {
         $libraries = $this->libraries();
 
-        $submission = $this->form->submit(self::fields($request->getParsedBody()), $libraries->titles);
-
-        if (!$submission->isValid()) {
-            return $this->render($response, $submission->values, $submission->errors, $libraries);
+        $fields = self::fields($request->getParsedBody());
+        $submission = $this->form->submit($fields, $libraries->titles);
+        $errors = $submission->errors;
+        $settings = $submission->settings;
+        $file = $request->getUploadedFiles()['theme_logo'] ?? null;
+        if (($fields['remove_logo'] ?? '') === '1') {
+            $settings['theme_logo'] = '';
+        } elseif ($file instanceof UploadedFileInterface && $file->getError() !== UPLOAD_ERR_NO_FILE) {
+            $logo = LogoUpload::encode($file);
+            if ($logo === null) {
+                $errors['theme_logo'] = 'Choose a valid PNG, JPEG or WebP logo up to 2 MB and 2048 × 2048 pixels.';
+            } elseif ($errors !== []) {
+                $errors['theme_logo'] = 'Select your logo again after correcting the other fields.';
+            } else {
+                $settings['theme_logo'] = $logo;
+            }
+        }
+        if ($errors !== []) {
+            return $this->render($response, $submission->values, $errors, $libraries);
         }
 
-        $this->store->setMany($submission->settings);
+        $this->store->setMany($settings);
 
         $show = $submission->values[SettingsForm::FIELD_WALL_SHOW] ?? [];
         try {

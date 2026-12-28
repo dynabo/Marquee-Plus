@@ -17,6 +17,13 @@
     --muted: #9aa0aa;
     --accent: #e5a00d;
     --accent-dim: #b9800c;
+    --page-ink: var(--ink);
+    --panel-ink: var(--ink);
+    --panel-muted: var(--muted);
+    --panel-accent: var(--accent);
+    --accent-text: var(--accent);
+    --on-accent: #1a1300;
+    --accent-hover: #f0ac1c;
     --border: #34373d;
     --border-strong: #4b515b;
 
@@ -276,7 +283,7 @@ body {
     font-size: 1.35rem;
     font-weight: 700;
     letter-spacing: -0.01em;
-    color: var(--accent);
+    color: var(--accent-text);
     text-decoration: none;
 }
 
@@ -358,7 +365,7 @@ html[data-server-path] .brand span,
 }
 
 .server-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.server-toggle:hover, .server-toggle:focus-visible { color: var(--accent); }
+.server-toggle:hover, .server-toggle:focus-visible { color: var(--accent-text); }
 .server-choice .server-panel { width: 214px; min-width: 0; }
 
 /* Keep the hover path continuous across the gap below the shortcut. */
@@ -428,7 +435,7 @@ html[data-server-path] .brand span,
 .topbar .topnav__desktop .nav-item--current:hover {
     background: var(--surface);
     border-color: var(--border);
-    color: var(--accent);
+    color: var(--accent-text);
     cursor: default;
 }
 
@@ -513,7 +520,7 @@ html[data-server-path] .brand span,
 .topbar .navmenu__panel .nav-item--current,
 .topbar .navmenu__panel .nav-item--current:hover {
     background: var(--surface-2);
-    color: var(--accent);
+    color: var(--accent-text);
     cursor: default;
 }
 
@@ -845,7 +852,7 @@ h1 {
     border: none;
     border-radius: var(--radius-sm);
     background: var(--accent);
-    color: #1a1300;
+    color: var(--on-accent);
     font-weight: 600;
     cursor: pointer;
 }
@@ -1299,8 +1306,8 @@ h1 {
     }
 
     .btn--accent:not(:disabled):not([aria-disabled='true']):hover {
-        background: #f0ac1c;
-        border-color: #f0ac1c;
+        background: var(--accent-hover);
+        border-color: var(--accent-hover);
     }
 
     .btn--danger:not(:disabled):not([aria-disabled='true']):hover {
@@ -1325,7 +1332,7 @@ h1 {
 .btn--accent {
     background: var(--accent);
     border-color: var(--accent);
-    color: #1a1300;
+    color: var(--on-accent);
     font-weight: 600;
 }
 
@@ -1535,7 +1542,7 @@ h1 {
 
 /* Back links share this class. Only the result filter uses the gold accent. */
 .stats--filter .search__clear {
-    color: var(--accent);
+    color: var(--accent-text);
     font-weight: 700;
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -1590,7 +1597,7 @@ h1 {
 }
 
 .stats--suggest a {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .sort {
@@ -2258,7 +2265,7 @@ h1 {
 .card__actions .btn--accent:not(:disabled):not([aria-disabled='true']):focus-visible {
     background: var(--accent-dim);
     border-color: var(--accent-dim);
-    color: #1a1300;
+    color: var(--on-accent);
 }
 
 .card__actions .btn--danger:not(:disabled):not([aria-disabled='true']):hover,
@@ -2401,7 +2408,7 @@ h1 {
 .find-item__credit:focus-visible {
     background: var(--accent);
     border-color: var(--accent);
-    color: var(--bg);
+    color: var(--on-accent);
     text-decoration: none;
 }
 
@@ -2489,7 +2496,7 @@ h1 {
     padding: 2px 7px;
     border-radius: var(--radius-pill);
     background: var(--accent);
-    color: var(--bg);
+    color: var(--on-accent);
     font-size: 11px;
     font-weight: 600;
 }
@@ -2671,7 +2678,7 @@ h1 {
 .pagination__page--current {
     background: var(--accent);
     border-color: var(--accent);
-    color: #1a1300;
+    color: var(--on-accent);
     font-weight: 600;
     cursor: default;
 }
@@ -2786,7 +2793,7 @@ h1 {
 }
 
 .copy-route .icon { display: block; }
-.copy-route strong { color: var(--accent); }
+.copy-route strong { color: var(--accent-text); }
 
 .modal--copy .modal__actions {
     flex-direction: row;
@@ -2909,7 +2916,7 @@ h1 {
 }
 
 .modal__close:active {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 /* After the two rules above, which it ties with and has to beat. */
@@ -3098,7 +3105,7 @@ h1 {
     /* The accent at its glass weight, over the raised surface rather than the
        panel's, so the tile reads as sitting on the dialog instead of tinting it. */
     background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .support-ask__text {
@@ -3159,7 +3166,7 @@ h1 {
 
 .matching__credit:hover,
 .matching__credit:focus-visible {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .matching__loading {
@@ -3274,7 +3281,7 @@ h1 {
 
 .matching__status[data-status='not_sent'],
 .matching__status[data-status='failed'] {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .matching__missing {
@@ -3444,7 +3451,7 @@ h1 {
 
 .viewer__credit:hover,
 .viewer__credit:focus-visible {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .viewer__actions {
@@ -3724,7 +3731,7 @@ h1 {
     display: inline-flex;
     align-items: center;
     flex: 0 0 auto;
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 /* Product name + version pinned at the bottom of the menu tray (the page footer
@@ -3922,7 +3929,7 @@ h1 {
     }
 
     .tab--active {
-        color: var(--accent);
+        color: var(--accent-text);
     }
 
     /* Reveal the menu button; the desktop Log out link moves into the tray. */
@@ -4448,4 +4455,171 @@ h1 {
     .overlay {
         background: rgba(0, 0, 0, 0.85);
     }
+}
+
+/* Page and panel colors can be chosen independently, including opposite lightness. */
+:where([data-themed]) :where(.panel, .modal__panel, .sheet__panel, .overlay__box, .toast,
+    .tooltip, .navmenu__panel, .search input, .icon-btn, .btn, .choice span,
+    .pagination__page, .find-item__credit, .topnav__desktop .nav-item--current) {
+    --ink: var(--panel-ink);
+    --muted: var(--panel-muted);
+    --muted-on-chrome: var(--panel-muted);
+    --accent-text: var(--panel-accent);
+    color: var(--ink);
+}
+[data-themed] :is(.input, .form input) {
+    color: var(--page-ink);
+    caret-color: var(--page-ink);
+}
+[data-themed] .alert { color: var(--ink); }
+[data-themed] .field__error { color: var(--ink); font-weight: 600; }
+[data-themed] .card__badge--movies { background: var(--accent); color: var(--on-accent); }
+[data-themed] .viewer { --ink: #fff; --muted: #ddd; color: var(--ink); }
+[data-themed] .brand__logo [fill="#1c1e24"] { fill: var(--bg); }
+[data-themed] .brand__logo [fill="#e5a00d"] { fill: var(--accent-text); }
+[data-themed] .brand__logo [fill="#b9800c"] { fill: color-mix(in srgb, var(--accent-text) 76%, var(--bg)); }
+img.brand__logo { object-fit: contain; border-radius: inherit; box-shadow: none; }
+
+.appearance { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.appearance [hidden] { display: none; }
+.appearance input { min-width: 0; max-width: 100%; }
+.theme-preview {
+    --sample-bg: var(--bg);
+    --sample-panel: var(--surface);
+    --sample-accent: var(--accent);
+    --sample-ink: var(--ink);
+    --sample-button: var(--on-accent);
+    background: var(--sample-bg);
+    padding: var(--space-md);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+}
+.theme-preview__bar, .theme-palettes, .theme-palettes button, .color-picker__header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+}
+.theme-preview__bar {
+    padding: 14px;
+    color: var(--sample-ink);
+    background: var(--sample-panel);
+    border-radius: var(--radius-md);
+    box-shadow: var(--elev-1);
+}
+.theme-preview__bar strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.theme-preview__bar img { object-fit: contain; }
+.theme-preview__bar .brand__logo [fill="#1c1e24"] { fill: var(--sample-bg); }
+.theme-preview__bar .brand__logo [fill="#e5a00d"] { fill: var(--sample-accent); }
+.theme-preview__bar .brand__logo [fill="#b9800c"] { fill: color-mix(in srgb, var(--sample-accent) 76%, var(--sample-bg)); }
+.theme-preview__button {
+    background: var(--sample-accent);
+    color: var(--sample-button);
+    border-radius: var(--radius-sm);
+    font-size: .82rem;
+    font-weight: 650;
+    padding: 6px 12px;
+    margin-left: auto;
+}
+.theme-palettes { flex-wrap: wrap; }
+.theme-palettes button[aria-pressed=true] { border-color: var(--accent-text); }
+.theme-palettes button span, .theme-swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+}
+.theme-colors, .color-picker__channels {
+    display: grid;
+    gap: var(--space-sm);
+    grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr));
+}
+.theme-colors .field { min-width: 0; align-content: start; }
+.theme-colors .input { font: 1rem monospace; text-transform: uppercase; }
+.theme-swatch { flex: 0 0 38px; height: 38px; cursor: pointer; }
+.theme-swatch[aria-expanded=true], .appearance :focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 3px;
+}
+.color-picker {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-sm);
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    max-width: 520px;
+}
+.color-picker__header { justify-content: space-between; }
+.color-picker__plane {
+    cursor: crosshair;
+    position: relative;
+    touch-action: none;
+    height: clamp(155px, 26vh, 230px);
+    border-radius: var(--radius-sm);
+    background-image: linear-gradient(to top, black, transparent), linear-gradient(to right, white, transparent);
+}
+.color-picker__plane span {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    transform: translate(-50%, -50%);
+    border: 2px solid white;
+    outline: 1px solid black;
+    border-radius: 50%;
+    pointer-events: none;
+}
+.color-picker__hue {
+    appearance: none;
+    margin: 6px 0;
+    width: 100%;
+    height: 18px;
+    cursor: pointer;
+    background: linear-gradient(to right, red, yellow, lime, cyan, blue, magenta, red);
+    border-radius: var(--radius-pill);
+}
+.color-picker__hue::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 26px;
+    background: transparent;
+    border: 3px solid white;
+    outline: 1px solid black;
+    border-radius: var(--radius-xs);
+}
+.color-picker__hue::-moz-range-thumb {
+    width: 10px;
+    height: 22px;
+    background: transparent;
+    border: 3px solid white;
+    outline: 1px solid black;
+    border-radius: var(--radius-xs);
+}
+.color-picker__channels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.color-picker__channels .input { padding-inline: 5px; }
+.theme-upload { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.theme-upload .btn { position: relative; overflow: hidden; }
+.theme-upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.theme-upload .btn:focus-within { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+.theme-upload span { overflow-wrap: anywhere; min-width: 0; }
+.color-picker__header { flex-wrap: wrap; }
+.color-picker__header output { margin-left: auto; font-family: monospace; }
+@media (min-width: 768px) {
+    .color-picker {
+        max-width: none;
+        grid-template-columns: minmax(0, 1fr) 126px;
+        column-gap: var(--space-md);
+    }
+    .color-picker__header, .color-picker__hue, .color-picker .field__hint { grid-column: 1 / -1; }
+    .color-picker__channels { grid-column: 2; grid-row: 2; grid-template-columns: minmax(0, 1fr); align-content: space-between; }
+    .color-picker__plane { height: auto; min-height: 225px; }
+}
+@media (max-width: 480px) {
+    .appearance { padding: 14px; }
+    .theme-preview { padding: var(--space-sm); }
+    .theme-preview__bar { padding: 8px; }
+    .theme-colors { grid-template-columns: minmax(0, 1fr); }
+    .theme-colors .field { grid-template-columns: minmax(0, 1fr) minmax(130px, 50%); align-items: center; }
+    .theme-colors .field__error { grid-column: 1 / -1; }
+    .theme-colors .input { padding-inline: 5px; }
 }

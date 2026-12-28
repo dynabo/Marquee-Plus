@@ -1,11 +1,10 @@
 <!DOCTYPE html>
-<html lang="{{ interface_language }}"{% if server.dual %} data-server-path="{{ server_path }}"{% endif %}>
+<html lang="{{ interface_language }}"{% if theme_variables %} data-themed{% endif %}{% if server.dual %} data-server-path="{{ server_path }}"{% endif %}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ tr('Poster Wall ·') }} {{ site_title }}</title>
-    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+    {% include 'partials/_appearance_head.html.twig' %}
     <link rel="stylesheet" href="{{ asset('/assets/wall.css') }}">
 </head>
 <body>
