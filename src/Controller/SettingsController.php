@@ -17,6 +17,7 @@ use App\Settings\SupersededEnvironment;
 use App\Support\Flash;
 use App\Support\LastCategory;
 use App\Support\Session\SessionInterface;
+use DomainException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;
@@ -80,19 +81,25 @@ final class SettingsController
         if (($fields['remove_logo'] ?? '') === '1') {
             $settings['theme_logo'] = '';
         } elseif ($file instanceof UploadedFileInterface && $file->getError() !== UPLOAD_ERR_NO_FILE) {
-            $logo = LogoUpload::encode($file);
-            if ($logo === null) {
-                $errors['theme_logo'] = 'Choose a valid PNG, JPEG or WebP logo up to 2 MB and 2048 × 2048 pixels.';
-            } elseif ($errors !== []) {
-                $errors['theme_logo'] = 'Select your logo again after correcting the other fields.';
-            } else {
-                $settings['theme_logo'] = $logo;
+            try {
+                $settings['theme_logo'] = LogoUpload::encode($file);
+                if ($errors !== []) {
+                    $errors['theme_logo'] = 'Select your logo again after correcting the other fields.';
+                }
+            } catch (DomainException $e) {
+                $errors['theme_logo'] = $e->getMessage();
             }
         }
         if ($errors !== []) {
             return $this->render($response, $submission->values, $errors, $libraries);
         }
 
+        // A logo-only save must not round stored seconds and bytes to the
+        // whole days and megabytes shown on the settings screen.
+        if (isset($settings['theme_logo']) && !isset($fields[SettingsForm::FIELD_CLEAR_UNREPORTED])
+            && $this->form->matchesCurrentValues($submission, $libraries->titles)) {
+            $settings = ['theme_logo' => $settings['theme_logo']];
+        }
         $this->store->setMany($settings);
 
         $show = $submission->values[SettingsForm::FIELD_WALL_SHOW] ?? [];

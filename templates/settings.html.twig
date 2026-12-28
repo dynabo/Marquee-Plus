@@ -17,8 +17,14 @@
     {% endif %}
 
     {% if errors is not empty %}
-        <p class="alert alert--error" role="alert">{{ tr('Nothing was saved — check the') }}
-           {{ errors|length == 1 ? tr('field marked below') : tr('fields marked below') }}.</p>
+        <p class="alert alert--error" role="alert">
+            {% if errors.theme_logo is defined %}
+                {{ tr('Nothing was saved.') }} {{ tr(errors.theme_logo) }}
+            {% else %}
+                {{ tr('Nothing was saved — check the') }}
+                {{ errors|length == 1 ? tr('field marked below') : tr('fields marked below') }}.
+            {% endif %}
+        </p>
     {% endif %}
 
     <form method="post" action="{{ server_path }}/settings" class="settings__form" enctype="multipart/form-data">
@@ -49,8 +55,8 @@
             {{ form.checkbox('ignore_articles', tr('Ignore leading “a”, “an”, and “the” when sorting'),
                              values.ignore_articles) }}
 
-            {{ form.number('max_file_size', tr('Maximum upload size'), values.max_file_size, 1, 100,
-                           errors.max_file_size|default(null), null, tr('MB')) }}
+            {{ form.number('poster_upload_mb', tr('Maximum upload size'), values.poster_upload_mb, 1, 100,
+                           errors.poster_upload_mb|default(null), null, tr('MB')) }}
         </section>
 
         {% include 'partials/_appearance.html.twig' %}

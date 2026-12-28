@@ -506,7 +506,7 @@ final class WallVisibilityTest extends AppTestCase
             'site_title' => 'Marquee',
             'images_per_page' => '24',
             'default_sort' => 'alphabetical',
-            'max_file_size' => '5',
+            'poster_upload_mb' => '5',
             'plex_connect_timeout' => '10',
             'plex_request_timeout' => '60',
             'session_duration' => '30',

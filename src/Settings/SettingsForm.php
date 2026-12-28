@@ -37,7 +37,8 @@ final class SettingsForm
     public const FIELD_PER_PAGE = 'images_per_page';
     public const FIELD_DEFAULT_SORT = 'default_sort';
     public const FIELD_IGNORE_ARTICLES = 'ignore_articles';
-    public const FIELD_MAX_FILE_SIZE = 'max_file_size';
+    // PHP treats MAX_FILE_SIZE (case-insensitive) as a byte limit for subsequent multipart files.
+    public const FIELD_MAX_FILE_SIZE = 'poster_upload_mb';
     public const FIELD_CONNECT_TIMEOUT = 'plex_connect_timeout';
     public const FIELD_REQUEST_TIMEOUT = 'plex_request_timeout';
     public const FIELD_REMOVE_OVERLAY_LABEL = 'remove_overlay_label';
@@ -149,6 +150,26 @@ final class SettingsForm
             self::FIELD_AUTO_IMPORT_LOCK => $this->store->bool(SettingKey::AutoImportLock),
             self::FIELD_WALL_SHOW => [],
         ];
+    }
+
+    /**
+     * Compare the submitted controls with the values offered on screen. Only
+     * libraries reported by Plex have checkboxes, even if others are excluded.
+     *
+     * @param list<string> $reportedLibraries
+     */
+    public function matchesCurrentValues(SettingsSubmission $submission, array $reportedLibraries): bool
+    {
+        $current = $this->values();
+        $excluded = LibraryExclusions::resolve($this->store);
+        $current[self::FIELD_EXCLUDED] = array_values(array_filter($reportedLibraries, $excluded->isExcluded(...)));
+        foreach ($current as $key => $value) {
+            if (($submission->values[$key] ?? null) !== $value) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

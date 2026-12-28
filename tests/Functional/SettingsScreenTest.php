@@ -22,6 +22,7 @@ use App\Plex\PlexClient;
 use App\Plex\PlexLibrary;
 use App\Plex\PlexMediaType;
 use App\Poster\SortOrder;
+use App\Settings\Appearance;
 use App\Settings\SettingKey;
 use App\Settings\SettingsStore;
 use App\Support\Session\ArraySession;
@@ -131,7 +132,7 @@ final class SettingsScreenTest extends AppTestCase
             'site_title' => 'Marquee',
             'images_per_page' => '24',
             'default_sort' => 'alphabetical',
-            'max_file_size' => '5',
+            'poster_upload_mb' => '5',
             'plex_connect_timeout' => '10',
             'plex_request_timeout' => '60',
             'session_duration' => '30',
@@ -178,7 +179,7 @@ final class SettingsScreenTest extends AppTestCase
             'site_title' => 'Home Cinema',
             'images_per_page' => '48',
             'default_sort' => 'date_added',
-            'max_file_size' => '12',
+            'poster_upload_mb' => '12',
         ]));
 
         self::assertSame(302, $response->getStatusCode());
@@ -698,6 +699,14 @@ final class SettingsScreenTest extends AppTestCase
         self::assertStringNotContainsString($bad, (string) $this->get($this->nextRequest(), '/settings')->getBody());
     }
 
+    public function testPosterLimitDoesNotSetAPhpUploadLimitForTheLogo(): void
+    {
+        // PHP parses this field before the application ever sees the uploaded file.
+        $page = (string) $this->get($this->screen(), '/settings')->getBody();
+        self::assertStringContainsString('name="poster_upload_mb"', $page);
+        self::assertDoesNotMatchRegularExpression('/\bname=["\']max_file_size["\']/i', $page);
+    }
+
     public function testLogoIsSanitizedAndSharedByHeaderFaviconAndWallUntilReset(): void
     {
         $app = $this->screen();
@@ -728,16 +737,60 @@ final class SettingsScreenTest extends AppTestCase
         self::assertSame('/assets/favicon.svg', $this->stored()->appearance()->icon(''));
     }
 
+    public function testLogoAlonePreservesExactStoredSettingsAndConfirmsTheSave(): void
+    {
+        $app = $this->screen([
+            'UI_LANGUAGE' => 'fr',
+            'SESSION_DURATION' => '129600',
+            'MAX_FILE_SIZE' => '6500000',
+            'EXCLUDED_LIBRARIES' => 'kids,Archived',
+        ], [new PlexLibrary('1', 'Kids', 'movie')]);
+        $path = $this->dataDir . '/settings.json';
+        $before = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
+        $fields = $this->form([
+            'language' => 'fr', 'ignore_articles' => 'on', 'excluded' => ['Kids'],
+            'session_duration' => '2', 'poster_upload_mb' => '6', 'auto_import_hour' => '0',
+        ]) + Appearance::DEFAULTS;
+        $bytes = $this->pngBytes(180, 180);
+        $request = (new ServerRequestFactory())->createServerRequest('POST', '/settings')
+            ->withParsedBody($fields + [CsrfMiddleware::FIELD => $this->csrfToken($app)])
+            ->withUploadedFiles(['theme_logo' => new UploadedFile(Utils::streamFor($bytes), strlen($bytes), UPLOAD_ERR_OK)]);
+
+        self::assertSame(302, $app->handle($request)->getStatusCode());
+        self::assertStringContainsString('Paramètres enregistrés.', (string) $this->get($app, '/settings')->getBody());
+        $after = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($after);
+        self::assertNotEmpty($after['theme_logo']);
+        unset($after['theme_logo']);
+        self::assertSame($before, $after);
+
+        $fields['site_title'] = 'Cinema';
+        $fields['clear_unreported'] = 'on';
+        $combined = $request->withParsedBody($fields + [CsrfMiddleware::FIELD => $this->csrfToken($app)])
+            ->withUploadedFiles(['theme_logo' => new UploadedFile(Utils::streamFor($bytes), strlen($bytes), UPLOAD_ERR_OK)]);
+        self::assertSame(302, $app->handle($combined)->getStatusCode());
+        self::assertSame('Cinema', $this->stored()->string(SettingKey::SiteTitle));
+        self::assertSame(['Kids'], $this->stored()->list(SettingKey::ExcludedLibraries));
+    }
+
     public function testRejectedLogoLeavesOtherSettingsAlone(): void
     {
         $app = $this->screen();
-        foreach (['<svg onload="bad()"/>', $this->pngBytes(2049, 1), str_repeat('x', 2097153)] as $bytes) {
+        foreach ([
+            ['<svg onload="bad()"/>', UPLOAD_ERR_OK, 'Choose a valid PNG, JPEG or WebP logo.'],
+            [$this->pngBytes(2049, 1), UPLOAD_ERR_OK, 'Resize the logo to at most 2048 × 2048 pixels.'],
+            [str_repeat('x', 2097153), UPLOAD_ERR_OK, 'Choose a logo file no larger than 2 MB.'],
+            ['', UPLOAD_ERR_FORM_SIZE, 'The upload exceeds the server limit.'],
+            ['', UPLOAD_ERR_PARTIAL, 'The logo upload failed.'],
+        ] as [$bytes, $error, $reason]) {
             $request = (new ServerRequestFactory())->createServerRequest('POST', '/settings')
                 ->withParsedBody($this->form(['theme_accent' => '#4276ff']) + [CsrfMiddleware::FIELD => $this->csrfToken($app)])
-                ->withUploadedFiles(['theme_logo' => new UploadedFile(Utils::streamFor($bytes), strlen($bytes), UPLOAD_ERR_OK)]);
+                ->withUploadedFiles(['theme_logo' => new UploadedFile(Utils::streamFor($bytes), strlen($bytes), $error)]);
             $response = $app->handle($request);
             self::assertSame(200, $response->getStatusCode());
-            self::assertStringContainsString('Choose a valid PNG', (string) $response->getBody());
+            $page = (string) $response->getBody();
+            self::assertStringContainsString('Nothing was saved. ' . $reason, $page);
+            self::assertStringContainsString('id="theme_logo-error" role="alert">' . $reason, $page);
             self::assertSame([], $this->stored()->appearance()->variables());
         }
     }

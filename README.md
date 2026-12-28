@@ -5,11 +5,11 @@ Switch between independent galleries, review a whole series at once and confirm
 which changes to share. Each server can have its own owner, colors, logo,
 language and import schedule.
 
-[Quick start](#quick-start-docker-compose) · [Portainer upgrades](#portainer-updates-with-existing-data) · [Themes and logos](#themes-and-logos) · [Artwork tools](#artwork-tools) · [Release downloads](https://github.com/dynabo/Marquee-Plus/releases/tag/v2.20.0-dual-plex)
+[Quick start](#quick-start-docker-compose) · [Portainer upgrades](#portainer-updates-with-existing-data) · [Themes and logos](#themes-and-logos) · [Artwork tools](#artwork-tools) · [Release downloads](https://github.com/dynabo/Marquee-Plus/releases/latest)
 
 Marquee-Plus is a community fork of [Marquee](https://github.com/jeremehancock/Marquee),
 based on **2.20.0**. Run one container on Linux **AMD64** or **ARM64** using
-`ghcr.io/dynabo/marquee-plus:latest`. The [release](https://github.com/dynabo/Marquee-Plus/releases/tag/v2.20.0-dual-plex)
+`ghcr.io/dynabo/marquee-plus:latest`. The [release](https://github.com/dynabo/Marquee-Plus/releases/latest)
 also includes Docker archives for offline installation and Compose files pinned to the tested build.
 
 > [!IMPORTANT]
@@ -31,9 +31,10 @@ are editing. Open **Settings → Appearance** on the active server.
    individual RGB values. The preview updates as you edit.
 3. Choose a logo for the header and browser tab. Upload a PNG, JPEG or WebP up
    to 2 MB and 2048 × 2048 pixels. A square image works best.
-4. Select **Save settings**. The gallery, menus, editor and Poster Wall use the
-   saved theme. Choose **Original** to reset colors and **Restore the original
-   logo** to remove a custom logo. You can reset either one independently.
+4. Select **Save settings**. Changing only the logo leaves all other settings
+   untouched. If an upload fails, the message at the top explains why.
+   Choose **Original** to reset colors and **Restore the original logo** to
+   remove a custom logo. You can reset either one independently.
 
 For French, choose **Settings → Language → Français** below **Site title**.
 Plex titles, library names and custom server names stay as supplied.
