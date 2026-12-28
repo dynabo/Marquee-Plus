@@ -6,6 +6,7 @@ namespace App\Poster\Wall;
 
 use App\Plex\PlexSession;
 use App\Plex\PlexSessionType;
+use App\Support\Translator;
 
 /**
  * One now-playing poster on the wall: the poster URL plus the overlay text.
@@ -24,15 +25,15 @@ final class NowPlayingTile
     ) {
     }
 
-    public static function fromSession(PlexSession $session, StreamToken $token): self
+    public static function fromSession(PlexSession $session, StreamToken $token, ?Translator $translator = null): self
     {
         $id = self::tokenFor($session, $token);
 
         return new self(
             id: $id,
             posterUrl: '/wall/stream-poster/' . $id,
-            title: self::title($session),
-            detail: self::detail($session),
+            title: self::title($session, $translator),
+            detail: self::detail($session, $translator),
             user: $session->user,
             live: $session->type === PlexSessionType::LiveTv,
         );
@@ -75,33 +76,33 @@ final class NowPlayingTile
         return $token->forThumb($session->thumb);
     }
 
-    private static function title(PlexSession $session): string
+    private static function title(PlexSession $session, ?Translator $translator): string
     {
         if ($session->type === PlexSessionType::Episode) {
             return $session->grandparentTitle ?? $session->title;
         }
 
         if ($session->type === PlexSessionType::LiveTv) {
-            return $session->title !== '' ? $session->title : 'Live TV';
+            return $session->title !== '' ? $session->title : ($translator?->text('Live TV') ?? 'Live TV');
         }
 
         return $session->title;
     }
 
-    private static function detail(PlexSession $session): string
+    private static function detail(PlexSession $session, ?Translator $translator): string
     {
         return match ($session->type) {
             PlexSessionType::Movie => self::joined([
                 $session->year !== null ? (string) $session->year : null,
-                'Movie',
+                $translator?->text('Movie') ?? 'Movie',
             ]),
             PlexSessionType::Episode => self::joined([
                 $session->episodeLabel(),
                 $session->episodeLabel() !== null ? $session->title : null,
-            ]) ?: 'Episode',
+            ]) ?: ($translator?->text('Episode') ?? 'Episode'),
             PlexSessionType::LiveTv => self::joined([
                 $session->grandparentTitle,
-                'Live TV',
+                $translator?->text('Live TV') ?? 'Live TV',
             ]),
             default => '',
         };

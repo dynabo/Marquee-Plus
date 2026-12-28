@@ -13,11 +13,11 @@
         <a class="btn {{ btn_class }} sort__btn {{ button.active ? 'btn--accent' : '' }}"
            href="{{ base }}?sort={{ button.target.value }}{{ sort_q }}"
            data-sort="{{ button.target.value }}"
-           aria-label="{{ button.description }}"
-           data-tooltip="{{ button.tooltip }}"
+           aria-label="{{ tr(button.description) }}"
+           data-tooltip="{{ tr(button.tooltip) }}"
            {{ button.active ? 'aria-current="true"' : '' }}>
             {{ icons.icon(button.shown.field.glyph, 16) }}
-            <span class="sort__text">{{ button.shown.label }}</span>
+            <span class="sort__text">{{ tr(button.shown.label) }}</span>
             {# The arrow is decorative: aria-label above already states the
                direction in words, which a rotated glyph cannot. It reports
                whether the field has been reversed, not whether it is ascending —

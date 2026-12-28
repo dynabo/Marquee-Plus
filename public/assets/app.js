@@ -39,7 +39,7 @@
         .then(function (data) {
             if (data && data.updateAvailable && data.latest) {
                 notes.forEach(function (note) {
-                    note.textContent = ' · Update available (v' + data.latest + ')';
+                    note.textContent = window.marqueeText(' · Update available (v') + data.latest + ')';
                 });
             }
         })
@@ -233,7 +233,7 @@
     }
 
     function label(button) {
-        button.textContent = allChecked(boxesFor(button)) ? 'Unselect all' : 'Select all';
+        button.textContent = allChecked(boxesFor(button)) ? window.marqueeText('Unselect all') : window.marqueeText('Select all');
     }
 
     document.addEventListener('click', function (e) {

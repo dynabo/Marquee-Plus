@@ -8,6 +8,7 @@ use App\Poster\PosterCategory;
 use App\Poster\Wall\HiddenTitlesNotStored;
 use App\Poster\Wall\WallVisibility;
 use App\Support\Flash;
+use App\Support\Translator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Exception\HttpNotFoundException;
@@ -24,6 +25,7 @@ final class WallVisibilityController
     private const SHOW = 'show';
 
     public function __construct(
+        private readonly Translator $translator,
         private readonly WallVisibility $visibility,
         private readonly Flash $flash,
     ) {
@@ -50,7 +52,7 @@ final class WallVisibilityController
         // would change. The redirect is for a browser without scripting.
         if (str_contains($request->getHeaderLine('Accept'), 'application/json')) {
             $response->getBody()->write(json_encode(
-                ['status' => $changed ? 'changed' : 'failed', 'message' => $message],
+                ['status' => $changed ? 'changed' : 'failed', 'message' => $this->translator->text($message)],
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
             ));
 

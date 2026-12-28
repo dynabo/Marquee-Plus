@@ -142,6 +142,15 @@ final class CsrfTest extends AppTestCase
         }
     }
 
+    public function testExpiredPlexSignInUsesTheConfiguredLanguage(): void
+    {
+        $app = $this->makeApp(['UI_LANGUAGE' => 'fr']);
+        $response = $this->postFormWithoutToken($app, '/plex/connection/sign-in', []);
+        self::assertSame(403, $response->getStatusCode());
+        $data = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame(['error' => 'Cette page a expiré avant votre connexion. Rechargez-la et réessayez.'], $data);
+    }
+
     /**
      * The one refusal that is explained rather than raised. Recreating the
      * container discards every session, and starting a sign-in is the only

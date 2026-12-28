@@ -9,6 +9,7 @@ use App\Plex\PlexException;
 use App\Plex\PlexMediaType;
 use App\Plex\PlexSession;
 use App\Plex\PlexSessionType;
+use App\Support\Translator;
 
 /**
  * Turns active Plex playback into the wall's now-playing tiles: one tile per
@@ -26,6 +27,7 @@ final class NowPlayingService
         private readonly PlexClient $plex,
         private readonly StreamToken $token,
         private readonly WallVisibility $visibility,
+        private readonly ?Translator $translator = null,
     ) {
     }
 
@@ -49,7 +51,7 @@ final class NowPlayingService
             if (!$session->type->isVideo() || $this->isHidden($session)) {
                 continue;
             }
-            $tiles[] = NowPlayingTile::fromSession($session, $this->token);
+            $tiles[] = NowPlayingTile::fromSession($session, $this->token, $this->translator);
         }
 
         return $tiles;

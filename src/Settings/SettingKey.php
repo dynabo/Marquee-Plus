@@ -47,6 +47,7 @@ namespace App\Settings;
  */
 enum SettingKey: string
 {
+    case Language = 'language';
     case SiteTitle = 'site_title';
     case SessionDuration = 'session_duration';
 
@@ -78,6 +79,7 @@ enum SettingKey: string
     public function variable(): string
     {
         return match ($this) {
+            self::Language => 'UI_LANGUAGE',
             self::SiteTitle => 'SITE_TITLE',
             self::SessionDuration => 'SESSION_DURATION',
             self::PlexConnectTimeout => 'PLEX_CONNECT_TIMEOUT',
@@ -110,6 +112,7 @@ enum SettingKey: string
         return match ($this) {
             // Not AppConfig::APP_NAME: this names the install, and the product
             // name is only its starting value.
+            self::Language => 'en',
             self::SiteTitle => 'Marquee',
             // Thirty days, matching the sliding window's default.
             self::SessionDuration => 2592000,

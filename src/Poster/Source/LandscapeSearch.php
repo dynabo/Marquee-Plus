@@ -16,10 +16,10 @@ final class LandscapeSearch
     }
 
     /** @return list<PosterCandidate> */
-    public function find(PlexItemRecord $item, ?int $episode): array
+    public function find(PlexItemRecord $item, ?int $episode, ?int $season = null): array
     {
         if ($this->tmdbToken !== '' && $item->tmdbId !== null && ctype_digit($item->tmdbId)) {
-            $found = $this->tmdb($item, $episode);
+            $found = $this->tmdb($item, $episode, $season ?? $item->seasonNumber);
             if ($found !== []) {
                 return $found;
             }
@@ -28,18 +28,18 @@ final class LandscapeSearch
             return [];
         }
 
-        return $this->tvmaze($item, $episode);
+        return $this->tvmaze($item, $episode, $season ?? $item->seasonNumber);
     }
 
     /** @return list<PosterCandidate> */
-    private function tmdb(PlexItemRecord $item, ?int $episode): array
+    private function tmdb(PlexItemRecord $item, ?int $episode, ?int $season = null): array
     {
         $path = ($item->mediaType === 'movie' ? 'movie/' : 'tv/') . $item->tmdbId;
         if ($episode !== null) {
-            if ($item->seasonNumber === null) {
+            if ($season === null) {
                 return [];
             }
-            $path .= '/season/' . $item->seasonNumber . '/episode/' . $episode;
+            $path .= '/season/' . $season . '/episode/' . $episode;
         }
         $data = $this->get('https://api.themoviedb.org/3/' . $path . '/images', $this->tmdbToken);
         $images = $data[$episode === null ? 'backdrops' : 'stills'] ?? null;
@@ -60,7 +60,7 @@ final class LandscapeSearch
     }
 
     /** @return list<PosterCandidate> */
-    private function tvmaze(PlexItemRecord $item, ?int $episode): array
+    private function tvmaze(PlexItemRecord $item, ?int $episode, ?int $season = null): array
     {
         $title = $item->mediaType === 'season' ? $item->parentTitle : $item->title;
         if ($title === '') {
@@ -73,10 +73,10 @@ final class LandscapeSearch
         }
         $base = 'https://api.tvmaze.com/shows/' . $id;
         if ($episode !== null) {
-            if ($item->seasonNumber === null) {
+            if ($season === null) {
                 return [];
             }
-            $data = $this->get($base . '/episodebynumber?season=' . $item->seasonNumber . '&number=' . $episode);
+            $data = $this->get($base . '/episodebynumber?season=' . $season . '&number=' . $episode);
             $images = [['type' => 'background', 'resolutions' => $data['image'] ?? null]];
         } else {
             $images = $this->get($base . '/images');

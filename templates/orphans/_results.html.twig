@@ -1,16 +1,16 @@
 {# Orphan scan result, rendered both on a full render and by GET /orphans/list.
    Plain HTML with data-* hooks — the delete-all overlay lives in the shell. #}
 {% if error %}
-    <p class="alert" role="alert">{{ error }}</p>
+    <p class="alert" role="alert">{{ tr(error) }}</p>
 {% elseif orphans is empty %}
     <div class="panel">
-        <p>No orphaned posters found.</p>
-        <button type="button" class="btn" data-action="recheck">Re-check for orphans</button>
+        <p>{{ tr('No orphaned posters found.') }}</p>
+        <button type="button" class="btn" data-action="recheck">{{ tr('Re-check for orphans') }}</button>
     </div>
 {% else %}
     <div class="orphans__bar" data-count="{{ orphans|length }}">
-        <p class="stats">{{ orphans|length }} orphaned poster{{ orphans|length == 1 ? '' : 's' }}.</p>
-        <button type="button" class="btn btn--danger" data-action="delete-all">Delete all orphans</button>
+        <p class="stats">{{ orphans|length }} {{ orphans|length == 1 ? tr('orphaned poster') : tr('orphaned posters') }}.</p>
+        <button type="button" class="btn btn--danger" data-action="delete-all">{{ tr('Delete all orphans') }}</button>
     </div>
 
     <div class="grid">
@@ -22,13 +22,13 @@
                          alt="{{ orphan.title }}" loading="lazy">
                     <div class="card__overlay">
                         <div class="card__actions">
-                            <a class="btn btn--small" href="{{ orphan_url }}" download>Download</a>
+                            <a class="btn btn--small" href="{{ orphan_url }}" download>{{ tr('Download') }}</a>
                             <form class="js-mutate" method="post" action="{{ server_path }}/orphans/delete"
-                                  data-confirm="Permanently delete the orphaned poster “{{ orphan.title }}”? This cannot be undone.">
+                                  data-confirm="{{ tr("Permanently delete the orphaned poster “%s”? This cannot be undone.")|format(orphan.title) }}">
                                 {{ csrf_field() }}
                                 <input type="hidden" name="category" value="{{ orphan.category }}">
                                 <input type="hidden" name="filename" value="{{ orphan.filename }}">
-                                <button type="submit" class="btn btn--small btn--danger">Delete</button>
+                                <button type="submit" class="btn btn--small btn--danger">{{ tr('Delete') }}</button>
                             </form>
                         </div>
                     </div>

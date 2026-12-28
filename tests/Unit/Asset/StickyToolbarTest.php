@@ -432,13 +432,10 @@ final class StickyToolbarTest extends TestCase
             'The search field must carry a placeholder.',
         );
 
-        self::assertStringNotContainsString(
-            '{{',
+        self::assertSame(
+            "{{ tr('Search…') }}",
             $placeholder[1] ?? '',
-            'The search placeholder must not interpolate anything. The toolbar is '
-            . 'never re-rendered by a no-reload update, so a placeholder naming the '
-            . 'current view is correct only until the first category change — which '
-            . 'is how it came to read "Search Movies…" on every tab.',
+            'The translated search placeholder must remain independent of the current category.',
         );
     }
 }

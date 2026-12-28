@@ -75,6 +75,9 @@ detects storage problems but cannot recover lost files.
 
 ### Artwork tools
 
+- **French interface.** Choose **Settings → Language → Français** below **Site title**.
+  Each server saves its own preference. Plex titles and custom server names stay
+  as supplied.
 - **Wider gallery.** Desktop screens from 1280 pixels show eight posters per row.
   Short rows stay centered and smaller screens adapt to the available space.
   The gold **Clear search** link restores the current gallery.
@@ -374,14 +377,22 @@ works even when the films share no words in their names.
 
 ### Plex backgrounds
 
-Open **Change poster → Background** on a linked movie, show or season. From a
-season, choose an episode in the first selector, then choose **Background** for
-the detail screen or **Thumbnail** for the episode list. The season itself is
-the default target.
+Open **Change poster → Background** on a linked movie, show or season. On a
+show, the episode selector lists all seasons directly from Plex. On a season,
+it lists only that season’s episodes. Keep the initial selection to edit the
+show or season, or choose an episode and select **Background** for its detail
+screen or **Thumbnail** for the episode list.
 
 Choose **Upload**, **From URL**, **Plex Posters** or **Find Posters**. Preview
-the landscape image (16:9 recommended) and confirm. Marquee asks Plex to lock
-only that field on the active server. Local poster files stay unchanged.
+the landscape image (16:9 recommended) and confirm. When the second server
+has a unique match, choose **Both servers**, **This server only** or **Cancel**.
+Episode matches also require the same season and episode number. Copying sends
+the same image to the second server after the first update succeeds. Episode
+thumbnails remain local to the active server. Local poster files stay unchanged.
+
+Some Plex clients display the series background even after Plex accepts an
+episode image. Marquee checks the selected artwork and episode metadata. If
+Plex does not confirm the background, Marquee reports this and skips the copy.
 
 **Find Posters** uses available online artwork from Plex. To search TMDB directly
 for backdrops and episode stills, set the optional container environment variable

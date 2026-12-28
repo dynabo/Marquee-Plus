@@ -21,11 +21,15 @@ use App\Database\PlexServerRepository;
 use function App\handleRequest;
 
 use App\Plex\Connection\PlexConnectionStore;
+use App\Plex\PlexArtworkReader;
+use App\Plex\PlexBackgroundWriter;
 use App\Plex\PlexPosterWriter;
 use App\Poster\Edit\CopyDestination;
 use App\Tests\AppTestCase;
 use App\Tests\Support\FakePlexPosterWriter;
 use App\Tests\Support\MakesImages;
+use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\TestWith;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
@@ -214,5 +218,68 @@ final class DualServerTest extends AppTestCase
         self::assertNull($this->other->counterpart($season(0)));
         $this->other->upsert($season(0));
         self::assertSame('0', $this->other->counterpart($season(0))?->ratingKey);
+    }
+
+    #[TestWith(['movie', 'both'])]
+    #[TestWith(['movie', 'local'])]
+    #[TestWith(['episode', 'both'])]
+    #[TestWith(['episode', 'ambiguous'])]
+    #[TestWith(['episode', 'unconfirmed'])]
+    public function testBackgroundCopyChecksBothServersAndSharesOnlyConfirmedBytes(string $kind, string $choice): void
+    {
+        $episode = $kind === 'episode';
+        $first = $this->createMock(PlexBackgroundWriter::class);
+        $second = $this->createMock(PlexBackgroundWriter::class);
+        $sourceReader = $this->createMock(PlexArtworkReader::class);
+        $otherReader = $this->createMock(PlexArtworkReader::class);
+        $args = self::FORM;
+        $endpoint = '/library/movies/change/background';
+        if ($episode) {
+            $repo = new PlexItemRepository(new Database($this->dir . '/marquee.sqlite'));
+            $repo->upsert(new PlexItemRecord('41', 'show', 'tv-shows', 'Shows', 'Test', 'Test.png', 1, tmdbId: '23'));
+            $this->other->upsert(new PlexItemRecord('42', 'show', 'tv-shows', 'Series', 'Test', 'Other.png', 1, tmdbId: '23'));
+            $args = ['filename' => 'Test.png', 'episode' => '51'];
+            $endpoint = '/library/tv-shows/change/background';
+            $sourceReader->method('showEpisodes')->with('41')->willReturn([
+                ['key' => '51', 'title' => 'Pilot', 'number' => 1, 'season' => 2],
+            ]);
+            $otherReader->method('showEpisodes')->with('42')->willReturn([
+                ['key' => '60', 'title' => 'Unrelated', 'number' => 1, 'season' => $choice === 'ambiguous' ? 2 : 1],
+                ['key' => '61', 'title' => 'Pilot', 'number' => 1, 'season' => 2],
+            ]);
+        }
+        $bytes = $this->pngBytes(16, 9);
+        $http = $this->createMock(ClientInterface::class);
+        $http->expects($choice === 'ambiguous' ? self::never() : self::once())->method('request')->willReturn(new Response(200, [], $bytes));
+        $first->expects($episode && $choice !== 'ambiguous' ? self::once() : self::never())->method('applyEpisodeBackground')->with('51', $bytes)->willReturn($choice !== 'unconfirmed');
+        $first->expects(!$episode ? self::once() : self::never())->method('uploadBackground')->with('7', $bytes);
+        $first->expects(in_array($choice, ['both', 'local'], true) ? self::once() : self::never())->method('lockBackground');
+        $second->expects($episode && $choice === 'both' ? self::once() : self::never())->method('applyEpisodeBackground')->with('61', $bytes)->willReturn(true);
+        $second->expects(!$episode && $choice === 'both' ? self::once() : self::never())->method('uploadBackground')->with('9', $bytes);
+        $second->expects($choice === 'both' ? self::once() : self::never())->method('lockBackground')->with($episode ? '61' : '9');
+        $target = buildContainer([PlexBackgroundWriter::class => $second, PlexArtworkReader::class => $otherReader], ServerProfile::primary()->other());
+        $app = createApp(buildContainer([
+            'copy.target' => $target->get(CopyDestination::class),
+            PlexBackgroundWriter::class => $first, PlexArtworkReader::class => $sourceReader,
+            ClientInterface::class => $http,
+        ]));
+        $offer = json_decode((string) $this->postForm($app, $endpoint, $args + ['offer' => '1'])->getBody(), true);
+        self::assertIsArray($offer);
+        if ($choice === 'ambiguous') {
+            self::assertSame('unmatched', $offer['status']);
+
+            return;
+        }
+        self::assertSame('offer', $offer['status']);
+        self::assertIsString($offer['confirmation']);
+        $args['url'] = 'https://93.184.216.34/art.png';
+        if ($choice !== 'local') {
+            $args['confirmation'] = $offer['confirmation'];
+        }
+        $reply = (string) $this->postForm($app, $endpoint, $args)->getBody();
+        self::assertStringContainsString($choice === 'unconfirmed' ? '"unconfirmed"' : '"changed"', $reply);
+        if ($choice === 'both') {
+            self::assertStringContainsString('"failed"', (string) $this->postForm($app, $endpoint, $args)->getBody());
+        }
     }
 }

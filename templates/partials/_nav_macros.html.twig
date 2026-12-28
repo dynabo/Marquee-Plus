@@ -79,19 +79,19 @@
     {# Opens in a new tab, unlike the two beside it, and still belongs here: it is
        the feature people open the app to show someone. Demoting it a click to save
        ~80px is not a trade worth making. #}
-    {{ _self.item('wall', '/wall', 'Poster Wall', 'Wall', current, true) }}
-    {{ _self.item('import', '/plex', 'Import from Plex', 'Import', current) }}
-    {{ _self.item('orphans', '/orphans', 'Orphans', 'Orphans', current) }}
+    {{ _self.item('wall', '/wall', tr('Poster Wall'), tr('Wall'), current, true) }}
+    {{ _self.item('import', '/plex', tr('Import from Plex'), tr('Import'), current) }}
+    {{ _self.item('orphans', '/orphans', tr('Orphans'), tr('Orphans'), current) }}
 {% endmacro %}
 
 {% macro overflow_links(current = '', signed_in = false) %}
-    {{ _self.item('settings', '/settings', 'Settings', 'Settings', current) }}
+    {{ _self.item('settings', '/settings', tr('Settings'), tr('Settings'), current) }}
     {# Not part of the poster workflow, so it sits last among the destinations —
        and it is no longer a destination at all. It used to open the project's
        support page in a new tab, like Poster Wall; it now opens the ask itself
        over the current page. `supportOpen` is declared on the topnav scope in
        layout.html.twig, which encloses both placements of this group. #}
-    {{ _self.item('support', '', 'Support Development', 'Support', current, false, 'supportOpen = true') }}
+    {{ _self.item('support', '', tr('Support Development'), tr('Support'), current, false, 'supportOpen = true') }}
     {# Last, and gated: it ends the session rather than going anywhere. The gate is
        an argument rather than the caller's `{% verbatim %}{% if %}{% endverbatim %}`
        so that "which links are in this group" is answered in exactly one place —
@@ -159,8 +159,8 @@
        itself: naming the product where a server name belongs reads as the name
        of something. It is cached at sign-in, so this is the rare case of a
        deleted database, not the ordinary one. #}
-    {% set name = connected ? (connection.serverName ?? 'Connected') : 'Not connected' %}
-    {% set label = 'Plex connection: ' ~ (connected ? 'connected to ' ~ name : 'not connected') %}
+    {% set name = connected ? (connection.serverName ?? tr('Connected')) : tr('Not connected') %}
+    {% set label = tr('Plex connection: ') ~ (connected ? tr('connected to ') ~ name : tr('not connected')) %}
     {# A lit dot and a name, deliberately not the icon-and-label shape the items
        above use. Carrying no glyph is what separates a reading from an action:
        every control in this bar wears one, so wearing one made this look like a
@@ -200,5 +200,5 @@
    other, which is the connection screen: it offers Disconnect, states what
    Disconnect costs, and says logging out does neither. #}
 {% macro logout_link() %}
-    {{ _self.item('logout', '/logout', 'Log out', 'Log out', '') }}
+    {{ _self.item('logout', '/logout', tr('Log out'), tr('Log out'), '') }}
 {% endmacro %}

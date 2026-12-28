@@ -24,7 +24,7 @@
 
 {% macro _message(name, error, hint) %}
     {% if hint %}<p class="field__hint" id="{{ name }}-hint">{{ hint }}</p>{% endif %}
-    {% if error %}<p class="field__error" id="{{ name }}-error" role="alert">{{ error }}</p>{% endif %}
+    {% if error %}<p class="field__error" id="{{ name }}-error" role="alert">{{ tr(error) }}</p>{% endif %}
 {% endmacro %}
 
 {% macro text(name, label, value, error = null, hint = null, maxlength = null) %}
@@ -62,7 +62,7 @@
                 {%- if error %} aria-invalid="true"{% endif %}
                 {{- _self._describedby(name, error, hint) }}>
             {% for option in options %}
-                <option value="{{ option.value }}"{{ option.value == value ? ' selected' : '' }}>{{ option.label }}</option>
+                <option value="{{ option.value }}"{{ option.value == value ? ' selected' : '' }}>{{ tr(option.label) }}</option>
             {% endfor %}
         </select>
         {{ _self._message(name, error, hint) }}

@@ -3,7 +3,7 @@
 {# Suppresses the header's own link, which would point at this page. #}
 {% set nav_current = 'connect' %}
 
-{% block title %}{{ connection_view ? 'Plex Connection' : 'Sign in' }} · {{ site_title }}{% endblock %}
+{% block title %}{{ connection_view ? tr('Plex Connection') : tr('Sign in') }} · {{ site_title }}{% endblock %}
 
 {# No navigation for a visitor who has not signed in: there is nothing behind it
    they may reach, and a header full of dead links is the first thing they would
@@ -15,13 +15,13 @@
     {# Only once connected, and only for someone who may use the gallery. While
        the gate is up the link would bounce straight back here. #}
     {% if connection_view and connection.isConnected %}
-        <p><a class="search__clear" href="{{ server_path }}{{ back_url }}">&larr; Back to gallery</a></p>
+        <p><a class="search__clear" href="{{ server_path }}{{ back_url }}">{{ tr('← Back to gallery') }}</a></p>
     {% endif %}
 
-    <h1>{{ connection_view ? 'Plex Connection' : 'Sign in to Marquee' }}</h1>
+    <h1>{{ connection_view ? tr('Plex Connection') : tr('Sign in to Marquee') }}</h1>
 
     {% if flash %}
-        <p class="alert alert--{{ flash.type }}" role="alert">{{ flash.message }}</p>
+        <p class="alert alert--{{ flash.type }}" role="alert">{{ tr(flash.message) }}</p>
     {% endif %}
 
     {#
@@ -32,53 +32,44 @@
     #}
     <div class="panel plex-connection" x-data="plexConnection()">
         {% if connection.needsServerUrl %}
-            <p><strong>Marquee needs your Plex server's address.</strong></p>
+            <p><strong>{{ tr('Marquee needs your Plex server\'s address.') }}</strong></p>
             <p class="stats">
-                Set <code>{{ server.urlKey }}</code> in your compose file and run
-                <code>docker compose up -d</code>. Signing in cannot supply an
-                address, so this has to be fixed before Marquee can check who
-                owns your server.
+                {{ tr('Set') }} <code>{{ server.urlKey }}</code> {{ tr('in your compose file and run') }}
+                <code>docker compose up -d</code>{{ tr('. Signing in cannot supply an address, so this has to be fixed before Marquee can check who owns your server.') }}
             </p>
         {% elseif connection_view and connection.isConnected %}
             <p class="plex-connection__server">
-                <strong>Connected to {{ connection.serverName ?? 'Plex' }}</strong>
+                <strong>{{ tr('Connected to') }} {{ connection.serverName ?? 'Plex' }}</strong>
             </p>
             <p class="stats">
-                Your poster library, imports, and the Poster Wall all use this
-                connection.
+                {{ tr('Your poster library, imports, and the Poster Wall all use this connection.') }}
             </p>
 
             {% if plex_login_required %}
                 <p class="stats">
-                    <strong>Disconnecting</strong> forgets this connection. Marquee
-                    stops working until someone signs in to Plex again, scheduled
-                    auto-imports stop, and the Poster Wall keeps the posters you
-                    have already imported but stops showing what is playing.
+                    <strong>{{ tr('Disconnecting') }}</strong> {{ tr('forgets this connection. Marquee stops working until someone signs in to Plex again, scheduled auto-imports stop, and the Poster Wall keeps the posters you have already imported but stops showing what is playing.') }}
                 </p>
                 <p class="stats">
-                    <strong>Logging out</strong> only ends your session in this
-                    browser. The connection stays, so scheduled auto-imports and the
-                    Poster Wall carry on.
+                    <strong>{{ tr('Logging out') }}</strong> {{ tr('only ends your session in this browser. The connection stays, so scheduled auto-imports and the Poster Wall carry on.') }}
                 </p>
                 <form method="post" action="{{ server_path }}/plex/connection/sign-out">
                     {{ csrf_field() }}
-                    <button type="submit" class="btn btn--danger">Disconnect from Plex</button>
+                    <button type="submit" class="btn btn--danger">{{ tr('Disconnect from Plex') }}</button>
                 </form>
             {% else %}
-                <p class="stats">If the Plex credential expires, the server owner can reconnect here.</p>
-                {% set action_label = 'Reconnect to Plex' %}
+                <p class="stats">{{ tr('If the Plex credential expires, the server owner can reconnect here.') }}</p>
+                {% set action_label = tr('Reconnect to Plex') %}
             {% endif %}
         {% else %}
-            {% set action_label = 'Sign in with Plex' %}
+            {% set action_label = tr('Sign in with Plex') %}
             {% if connection_view %}
-                <p><strong>Plex is not connected.</strong></p>
+                <p><strong>{{ tr('Plex is not connected.') }}</strong></p>
                 <p class="stats">
-                    Sign in with the Plex account that owns this server, so
-                    Marquee can import your posters and send your changes back.
+                    {{ tr('Sign in with the Plex account that owns this server, so Marquee can import your posters and send your changes back.') }}
                 </p>
             {% else %}
                 <p class="stats">
-                    Sign in with the Plex account that owns this server.
+                    {{ tr('Sign in with the Plex account that owns this server.') }}
                 </p>
             {% endif %}
         {% endif %}
@@ -96,8 +87,8 @@
 
         {# Shown only when the popup was blocked, so the flow still completes. #}
         <p class="plex-connection__fallback stats" x-show="fallbackUrl" x-cloak>
-            Your browser blocked the Plex window.
-            <a x-bind:href="fallbackUrl" target="_blank" rel="noopener">Open Plex sign-in</a>
+            {{ tr('Your browser blocked the Plex window.') }}
+            <a x-bind:href="fallbackUrl" target="_blank" rel="noopener">{{ tr('Open Plex sign-in') }}</a>
         </p>
 
         <p class="alert plex-connection__message" role="alert"
@@ -113,20 +104,17 @@
        first thing anyone tries. #}
     {% if superseded.has('PLEX_TOKEN') %}
         <div class="alert alert--warning plex-connection__obsolete" role="status">
-            <p><strong><code>PLEX_TOKEN</code> is no longer used.</strong>
-               Marquee gets its credential from signing in to Plex on this
-               screen, so the token in your environment is ignored.</p>
+            <p><strong><code>PLEX_TOKEN</code> {{ tr('is no longer used.') }}</strong>
+               {{ tr('Marquee gets its credential from signing in to Plex on this screen, so the token in your environment is ignored.') }}</p>
             {% if connection.isConnected %}
-                <p>You are connected, so it is safe to remove. Delete
-                   <code>PLEX_TOKEN</code> from your compose file and run
+                <p>{{ tr('You are connected, so it is safe to remove. Delete') }}
+                   <code>PLEX_TOKEN</code> {{ tr('from your compose file and run') }}
                    <code>docker compose up -d</code>.</p>
             {% else %}
-                <p>Sign in above, then delete <code>PLEX_TOKEN</code> from your
-                   compose file and run <code>docker compose up -d</code>.</p>
+                <p>{{ tr('Sign in above, then delete') }} <code>PLEX_TOKEN</code> {{ tr('from your compose file and run') }} <code>docker compose up -d</code>.</p>
             {% endif %}
-            <p><strong>Recreating the container is what clears this notice</strong>
-               — <code>docker compose restart</code> is not enough, because the
-               environment is only read when the container starts.</p>
+            <p><strong>{{ tr('Recreating the container is what clears this notice') }}</strong>
+               — <code>docker compose restart</code> {{ tr('is not enough, because the environment is only read when the container starts.') }}</p>
         </div>
     {% endif %}
 
@@ -135,23 +123,18 @@
        that no longer asks for the password in its compose file. #}
     {% if superseded.has('AUTH_BYPASS') %}
         <div class="alert alert--warning plex-connection__obsolete" role="status">
-            <p><strong><code>AUTH_BYPASS</code> no longer disables the login.</strong>
-               Use <code>PLEX_LOGIN_REQUIRED</code> to choose whether browsers
-               must sign in. The Plex server owner approves the connection in
-               either mode.</p>
-            <p>Delete <code>AUTH_BYPASS</code> from your compose file and run
-               <code>docker compose up -d</code>. The Poster Wall is unaffected —
-               it still runs on an unattended display without anyone signing in.</p>
+            <p><strong><code>AUTH_BYPASS</code> {{ tr('no longer disables the login.') }}</strong>
+               {{ tr('Use') }} <code>PLEX_LOGIN_REQUIRED</code> {{ tr('to choose whether browsers must sign in. The Plex server owner approves the connection in either mode.') }}</p>
+            <p>{{ tr('Delete') }} <code>AUTH_BYPASS</code> {{ tr('from your compose file and run') }}
+               <code>docker compose up -d</code>{{ tr('. The Poster Wall is unaffected — it still runs on an unattended display without anyone signing in.') }}</p>
         </div>
     {% endif %}
 
     {% if superseded.has('AUTH_USERNAME') or superseded.has('AUTH_PASSWORD') %}
         <div class="alert alert--warning plex-connection__obsolete" role="status">
-            <p><strong><code>AUTH_USERNAME</code> and <code>AUTH_PASSWORD</code>
-               are no longer used.</strong> Marquee is opened by signing in to
-               Plex as the account that owns your server, so the credentials in
-               your environment are ignored.</p>
-            <p>Delete them from your compose file and run
+            <p><strong><code>AUTH_USERNAME</code> {{ tr('and') }} <code>AUTH_PASSWORD</code>
+               {{ tr('are no longer used.') }}</strong> {{ tr('Marquee is opened by signing in to Plex as the account that owns your server, so the credentials in your environment are ignored.') }}</p>
+            <p>{{ tr('Delete them from your compose file and run') }}
                <code>docker compose up -d</code>.</p>
         </div>
     {% endif %}
@@ -165,18 +148,15 @@
        lost. The line in the compose file is now inert, not wrong. #}
     {% if superseded.relocatedNames is not empty %}
         <div class="alert alert--warning plex-connection__obsolete" role="status">
-            <p><strong>Some settings in your compose file are no longer read.</strong>
-               Marquee keeps its configuration for you now — change them in
-               {% if show_navigation %}<a href="{{ server_path }}/settings">Settings</a>{% else %}Settings after setup{% endif %}.
-               The values you had set were carried over, so nothing has changed
-               about how it behaves.</p>
-            <p>These are the ones still in your environment:</p>
+            <p><strong>{{ tr('Some settings in your compose file are no longer read.') }}</strong>
+               {{ tr('Marquee keeps its configuration for you now — change them in') }}
+               {% if show_navigation %}<a href="{{ server_path }}/settings">{{ tr('Settings') }}</a>{% else %}{{ tr('Settings after setup') }}{% endif %}{{ tr('. The values you had set were carried over, so nothing has changed about how it behaves.') }}</p>
+            <p>{{ tr('These are the ones still in your environment:') }}</p>
             <p>{% for name in superseded.relocatedNames %}<code>{{ name }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>
-            <p>Delete them from your compose file and run
+            <p>{{ tr('Delete them from your compose file and run') }}
                <code>docker compose up -d</code>.
-               <strong>Recreating the container is what clears this notice</strong>
-               — <code>docker compose restart</code> is not enough, because the
-               environment is only read when the container starts.</p>
+               <strong>{{ tr('Recreating the container is what clears this notice') }}</strong>
+               — <code>docker compose restart</code> {{ tr('is not enough, because the environment is only read when the container starts.') }}</p>
         </div>
     {% endif %}
 {% endblock %}

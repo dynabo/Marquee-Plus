@@ -64,6 +64,8 @@ final class DisabledStateTest extends TestCase
         $source = file_get_contents($path);
         self::assertIsString($source, $name . ' must be readable at ' . $path);
 
+        // Inspect the English literals inside static translation calls.
+        $source = (string) preg_replace("~\\{\\{ tr\\('([^']*)'\\) \\}\\}~", '$1', $source);
         return $source;
     }
 

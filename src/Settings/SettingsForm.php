@@ -32,6 +32,7 @@ use App\Poster\SortOrder;
  */
 final class SettingsForm
 {
+    public const FIELD_LANGUAGE = 'language';
     public const FIELD_SITE_TITLE = 'site_title';
     public const FIELD_PER_PAGE = 'images_per_page';
     public const FIELD_DEFAULT_SORT = 'default_sort';
@@ -106,6 +107,7 @@ final class SettingsForm
     public function values(): array
     {
         return [
+            self::FIELD_LANGUAGE => $this->store->string(SettingKey::Language) === 'fr' ? 'fr' : 'en',
             self::FIELD_SITE_TITLE => $this->store->string(SettingKey::SiteTitle),
             self::FIELD_PER_PAGE => (string) self::clamp(
                 $this->store->int(SettingKey::ImagesPerPage),
@@ -163,6 +165,12 @@ final class SettingsForm
     {
         $errors = [];
 
+        $language = array_key_exists(self::FIELD_LANGUAGE, $body)
+            ? self::string($body, self::FIELD_LANGUAGE)
+            : ($this->store->string(SettingKey::Language) === 'fr' ? 'fr' : 'en');
+        if (!in_array($language, ['en', 'fr'], true)) {
+            $errors[self::FIELD_LANGUAGE] = 'Choose a language.';
+        }
         $title = trim(self::string($body, self::FIELD_SITE_TITLE));
         if ($title === '') {
             $errors[self::FIELD_SITE_TITLE] = 'Enter a site title.';
@@ -220,6 +228,7 @@ final class SettingsForm
         $checked = self::strings($body, self::FIELD_EXCLUDED);
 
         $values = [
+            self::FIELD_LANGUAGE => $language,
             self::FIELD_SITE_TITLE => $title,
             self::FIELD_PER_PAGE => self::string($body, self::FIELD_PER_PAGE),
             self::FIELD_DEFAULT_SORT => $sortSlug,
@@ -249,6 +258,7 @@ final class SettingsForm
         }
 
         return SettingsSubmission::accepted($values, [
+            SettingKey::Language->value => $language,
             SettingKey::SiteTitle->value => $title,
             SettingKey::ImagesPerPage->value => $perPage,
             SettingKey::DefaultSort->value => $sort->value,

@@ -1,5 +1,5 @@
 {% import 'partials/_icons.html.twig' as icons %}
-<nav class="server-switch" aria-label="Plex server" x-data="{ opened: 0, hovered: 0 }"
+<nav class="server-switch" aria-label="{{ tr('Plex server') }}" x-data="{ opened: 0, hovered: 0 }"
      @keydown.escape.window="opened = hovered = 0" @click.outside="opened = hovered = 0" @mouseleave="hovered = 0">
     {% for badge in badges %}
         {% set active = loop.index0 == active_index %}
@@ -12,13 +12,13 @@
              @keydown.escape.stop="opened = hovered = 0; $refs.toggle{{ id }}.focus()">
             <a class="server-link" href="{{ prefix }}{{ manage ? '/connect' : '/' }}"
                {% if active %}aria-current="true"{% endif %}{% if manage %} data-connect{% endif %}
-               aria-label="{{ (manage ? 'Plex connection: ' : 'Open ') ~ name }}">
+               aria-label="{{ (manage ? tr('Plex connection: ') : tr('Open ')) ~ name }}">
                 <span class="conn-dot conn-dot--{{ badge.connected ? 'ok' : 'off' }}" aria-hidden="true"></span>
                 <span class="server-link__name">{{ name }}</span>
             </a>
             <button type="button" class="server-toggle" x-ref="toggle{{ id }}"
                     @keydown.arrow-down.prevent="opened = {{ id }}; $nextTick(() => $refs.gallery{{ id }}.focus())"
-                    aria-label="Actions for {{ name }}" aria-controls="server-menu-{{ id }}"
+                    aria-label="{{ tr('Actions for') }} {{ name }}" aria-controls="server-menu-{{ id }}"
                     :aria-expanded="(opened || hovered) === {{ id }}"
                     @click="opened = opened === {{ id }} ? 0 : {{ id }}; hovered = 0">
                 <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
@@ -29,12 +29,12 @@
                  x-show="(opened || hovered) === {{ id }}" @click="opened = hovered = 0">
                 <strong class="server-panel__title">{{ name }}</strong>
                 <a class="btn nav-item" href="{{ prefix }}/" x-ref="gallery{{ id }}">
-                    {{ icons.icon('movies', 18) }} Gallery
+                    {{ icons.icon('movies', 18) }} {{ tr('Gallery') }}
                 </a>
                 {# A cross-server link must navigate. The mobile connection tray
                    would otherwise load the current profile's credentials. #}
                 <a class="btn nav-item" href="{{ prefix }}/connect">
-                    {{ icons.icon('connect', 18) }} Plex Connection
+                    {{ icons.icon('connect', 18) }} {{ tr('Plex Connection') }}
                 </a>
             </div>
         </div>

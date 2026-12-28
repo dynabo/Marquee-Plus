@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en"{% if server.dual %} data-server-path="{{ server_path }}"{% endif %}>
+<html lang="{{ interface_language }}"{% if server.dual %} data-server-path="{{ server_path }}"{% endif %}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Poster Wall · {{ site_title }}</title>
+    <title>{{ tr('Poster Wall ·') }} {{ site_title }}</title>
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
     <link rel="stylesheet" href="{{ asset('/assets/wall.css') }}">
@@ -14,7 +14,7 @@
             <div class="wall__bg"></div>
             <div class="wall__frame">
                 <img class="wall__poster" alt="">
-                <div class="wall__banner wall__banner--top">Currently Streaming</div>
+                <div class="wall__banner wall__banner--top">{{ tr('Currently Streaming') }}</div>
                 <div class="wall__banner wall__banner--bottom">
                     <span class="wall__title"></span>
                     <span class="wall__meta">
@@ -28,7 +28,7 @@
             <div class="wall__bg"></div>
             <div class="wall__frame">
                 <img class="wall__poster" alt="">
-                <div class="wall__banner wall__banner--top">Currently Streaming</div>
+                <div class="wall__banner wall__banner--top">{{ tr('Currently Streaming') }}</div>
                 <div class="wall__banner wall__banner--bottom">
                     <span class="wall__title"></span>
                     <span class="wall__meta">
@@ -38,7 +38,7 @@
                 </div>
             </div>
         </div>
-        <p class="wall__empty" hidden>No movie or TV show posters to display. They may not be imported yet, or they may be hidden from the wall.</p>
+        <p class="wall__empty" hidden>{{ tr('No movie or TV show posters to display. They may not be imported yet, or they may be hidden from the wall.') }}</p>
     </div>
     <script src="{{ asset('/assets/wall.js') }}"></script>
 </body>

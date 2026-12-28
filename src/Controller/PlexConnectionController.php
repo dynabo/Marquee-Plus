@@ -16,6 +16,7 @@ use App\Settings\SupersededEnvironment;
 use App\Support\Flash;
 use App\Support\LastCategory;
 use App\Support\Session\SessionInterface;
+use App\Support\Translator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Views\Twig;
@@ -41,6 +42,7 @@ use Slim\Views\Twig;
 final class PlexConnectionController
 {
     public function __construct(
+        private readonly Translator $translator,
         private readonly Twig $twig,
         private readonly PlexSignInService $signIn,
         private readonly PlexConnectionStatus $status,
@@ -183,6 +185,9 @@ final class PlexConnectionController
      */
     private function json(ResponseInterface $response, array $payload): ResponseInterface
     {
+        if (is_string($payload['error'] ?? null)) {
+            $payload['error'] = $this->translator->text($payload['error']);
+        }
         $response->getBody()->write(json_encode($payload, JSON_THROW_ON_ERROR));
 
         return $response->withHeader('Content-Type', 'application/json');

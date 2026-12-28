@@ -52,6 +52,8 @@ final class PosterCreditLinkTest extends TestCase
         $source = file_get_contents($path);
         self::assertIsString($source, 'gallery.html.twig must be readable at ' . $path);
 
+        // Inspect the English literals inside static translation calls.
+        $source = (string) preg_replace("~\\{\\{ tr\\('([^']*)'\\) \\}\\}~", '$1', $source);
         return $source;
     }
 

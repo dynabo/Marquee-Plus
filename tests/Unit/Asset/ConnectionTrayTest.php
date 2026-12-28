@@ -190,7 +190,7 @@ final class ConnectionTrayTest extends TestCase
         $open = $this->method('openConnect');
         $failure = substr($open, (int) strpos($open, '.catch('));
 
-        self::assertStringContainsString("href=\"' + serverPath + '/connect\"", $failure);
+        self::assertStringContainsString("href=\"') + serverPath + translate('/connect\"", $failure);
         self::assertStringContainsString('connectLoading = false', $open);
     }
 

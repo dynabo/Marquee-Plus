@@ -22,6 +22,7 @@ use App\Plex\Poster\PlexPosterListing;
 use App\Plex\Poster\PlexPosterOutcome;
 use App\Plex\Poster\PlexPosterService;
 use App\Plex\SignedImagePath;
+use App\Poster\Edit\BackgroundSync;
 use App\Poster\Edit\ChangePosterService;
 use App\Poster\Poster;
 use App\Poster\PosterCategory;
@@ -42,6 +43,7 @@ use App\Poster\Source\PosterSetType;
 use App\Poster\Source\PosterSource;
 use App\Poster\Upload\UploadException;
 use App\Support\Flash;
+use App\Support\Translator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;
@@ -57,7 +59,9 @@ use Throwable;
 final class ChangePosterController
 {
     public function __construct(
+        private readonly Translator $translator,
         private readonly ChangePosterService $change,
+        private readonly BackgroundSync $sync,
         private readonly PlexItemRepository $items,
         private readonly PosterSource $source,
         private readonly LandscapeSearch $landscapes,
@@ -121,11 +125,27 @@ final class ChangePosterController
         try {
             $target = $this->artTarget($item, $body);
             $key = $target['key'];
+            if (($body['offer'] ?? null) === '1') {
+                return $this->json($response, $this->sync->resolve($item, $target) ?? [
+                    'status' => 'unmatched', 'message' => 'No unique match on a connected second server.',
+                ]);
+            }
+            $other = null;
+            if (isset($body['confirmation'])) {
+                $token = $body['confirmation'];
+                $other = is_string($token) ? $this->sync->resolve($item, $target, $token) : null;
+                if ($other === null) {
+                    return $this->json($response, ['status' => 'failed', 'message' => 'The copy expired or the match changed. Please try again.']);
+                }
+            }
+            $existing = null;
             if (isset($body['token'])) {
                 $path = is_string($body['token']) ? $this->signedPaths->pathFor($body['token']) : null;
-                if ($path === null || $this->artList($target)->withPath($path) === null) {
+                $candidate = $path === null ? null : $this->artList($target)->withPath($path);
+                if ($path === null || $candidate === null) {
                     throw UploadException::failed();
                 }
+                $existing = $candidate->posterKey !== '' ? $candidate->posterKey : null;
                 $bytes = $this->plex->imageAt($path);
                 if ($bytes === '') {
                     throw UploadException::failed();
@@ -137,12 +157,21 @@ final class ChangePosterController
             }
             if ($thumbnail) {
                 $this->thumbs->uploadPoster($key, $bytes);
+            } elseif ($target['number'] !== null) {
+                if (!$this->backgrounds->applyEpisodeBackground($key, $bytes, $existing)) {
+                    return $this->json($response, [
+                        'status' => 'unconfirmed',
+                        'message' => 'Plex did not confirm a separate episode background. It may keep showing the series background.',
+                    ]);
+                }
             } else {
                 $this->backgrounds->uploadBackground($key, $bytes);
             }
         } catch (UploadException | PlexException $e) {
             return $this->json($response, ['status' => 'failed', 'message' => $this->plexMessage->for($e)]);
         }
+        $status = 'changed';
+        $message = $name . ' updated in Plex.';
         try {
             if ($thumbnail) {
                 $this->thumbs->lockPoster($key);
@@ -150,13 +179,12 @@ final class ChangePosterController
                 $this->backgrounds->lockBackground($key);
             }
         } catch (PlexException) {
-            return $this->json($response, [
-                'status' => 'unlocked',
-                'message' => $name . ' uploaded, but Plex could not lock it against future refreshes.',
-            ]);
+            $status = 'unlocked';
+            $message = $name . ' uploaded, but Plex could not lock it against future refreshes.';
         }
+        $copy = $other === null ? null : $this->sync->send($other['key'], $target['number'] !== null, $bytes);
 
-        return $this->json($response, ['status' => 'changed', 'message' => $name . ' updated in Plex.']);
+        return $this->json($response, ['status' => $status, 'message' => $message, 'copyMessage' => $copy]);
     }
 
     /** @param array<string,string> $args */
@@ -165,11 +193,12 @@ final class ChangePosterController
         $category = $this->requireCategory($request, $args);
         $filename = $request->getQueryParams()['filename'] ?? null;
         $item = is_string($filename) ? $this->items->findByFilename($category->value, $filename) : null;
-        if ($item === null || $item->mediaType !== 'season' || $this->exclusions->isExcluded($item->libraryTitle)) {
+        if ($item === null || !in_array($item->mediaType, ['show', 'season'], true) || $this->exclusions->isExcluded($item->libraryTitle)) {
             return $this->json($response, ['episodes' => [], 'error' => 'This season is unavailable.']);
         }
         try {
-            return $this->json($response, ['episodes' => $this->artwork->episodes($item->ratingKey)]);
+            return $this->json($response, ['episodes' => $item->mediaType === 'show'
+                ? $this->artwork->showEpisodes($item->ratingKey) : $this->artwork->episodes($item->ratingKey)]);
         } catch (PlexException $e) {
             return $this->json($response, ['episodes' => [], 'error' => $this->plexMessage->for($e)]);
         }
@@ -179,7 +208,7 @@ final class ChangePosterController
      * Resolve the episode against the active server again on every read and write.
      *
      * @param array<array-key,mixed> $input
-     * @return array{key:string, thumbnail:bool, number:?int}
+     * @return array{key:string, thumbnail:bool, number:?int, season:?int}
      */
     private function artTarget(?PlexItemRecord $item, array $input): array
     {
@@ -190,12 +219,14 @@ final class ChangePosterController
             throw UploadException::failed();
         }
         if (!array_key_exists('episode', $input) && $art === 'background') {
-            return ['key' => $item->ratingKey, 'thumbnail' => false, 'number' => null];
+            return ['key' => $item->ratingKey, 'thumbnail' => false, 'number' => null, 'season' => null];
         }
-        if ($item->mediaType === 'season' && is_string($input['episode'] ?? null)) {
-            foreach ($this->artwork->episodes($item->ratingKey) as $episode) {
+        if ($item->mediaType !== 'movie' && is_string($input['episode'] ?? null)) {
+            $episodes = $item->mediaType === 'show'
+                ? $this->artwork->showEpisodes($item->ratingKey) : $this->artwork->episodes($item->ratingKey);
+            foreach ($episodes as $episode) {
                 if ($episode['key'] === $input['episode']) {
-                    return ['key' => $episode['key'], 'thumbnail' => $art === 'thumbnail', 'number' => $episode['number']];
+                    return ['key' => $episode['key'], 'thumbnail' => $art === 'thumbnail', 'number' => $episode['number'], 'season' => $episode['season'] ?? $item->seasonNumber];
                 }
             }
         }
@@ -203,7 +234,7 @@ final class ChangePosterController
         throw UploadException::failed();
     }
 
-    /** @param array{key:string, thumbnail:bool, number:?int} $target */
+    /** @param array{key:string, thumbnail:bool, number:?int, season:?int} $target */
     private function artList(array $target): PlexPosterList
     {
         return $target['thumbnail'] ? $this->plex->itemPosters($target['key']) : $this->artwork->itemArt($target['key']);
@@ -232,7 +263,7 @@ final class ChangePosterController
                     'category' => $entry->category,
                     'filename' => $entry->filename,
                     'title' => $this->titleOf($entry),
-                    'type' => $poster->category->badgeLabel(),
+                    'type' => $this->translator->text($poster->category->badgeLabel()),
                     'current' => $this->server->prefix . $poster->url(),
                 ];
             }
@@ -511,7 +542,7 @@ final class ChangePosterController
         if ($landscape) {
             try {
                 $target = $this->artTarget($record, $params);
-                $images = $this->landscapes->find($record, $target['number']);
+                $images = $this->landscapes->find($record, $target['number'], $target['season']);
                 if ($images === []) {
                     foreach ($this->artList($target)->offered() as $candidate) {
                         $images[] = new PosterCandidate($candidate->path, $candidate->thumbPath);
@@ -553,8 +584,8 @@ final class ChangePosterController
         $offerFilmSets = !$landscape && $type === PlexMediaType::Movie
             && $this->matchingSet->hasOtherCopies($record, $result->correctedTmdbId ?? $record->tmdbId);
         $sections = array_map(
-            static fn (PosterSection $s): array => [
-                'label' => $s->label,
+            fn (PosterSection $s): array => [
+                'label' => $this->translator->text($s->label),
                 'posters' => array_map(
                     static fn (PosterCandidate $c): array => [
                         'url' => $c->url,
@@ -689,7 +720,7 @@ final class ChangePosterController
             'filename' => $row->item->filename,
             'title' => $this->titleOf($row->item),
             // A collection is often named exactly like its first film.
-            'type' => PosterCategory::fromSlug($row->item->category)?->badgeLabel(),
+            'type' => $this->translator->text(PosterCategory::fromSlug($row->item->category)?->badgeLabel() ?? ''),
             'library' => $nameLibrary ? $row->item->libraryTitle : null,
             'current' => ($poster = $this->posterOf($row->item)) === null ? null : $this->server->prefix . $poster->url(),
             'url' => $row->poster->url,
@@ -832,6 +863,11 @@ final class ChangePosterController
      */
     private function json(ResponseInterface $response, array $payload): ResponseInterface
     {
+        foreach (['message', 'copyMessage', 'error', 'notice', 'note'] as $field) {
+            if (is_string($payload[$field] ?? null)) {
+                $payload[$field] = $this->translator->text($payload[$field]);
+            }
+        }
         $response->getBody()->write(
             json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)
         );

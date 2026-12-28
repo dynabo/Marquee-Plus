@@ -4,143 +4,140 @@
 {# Suppresses the header's own Settings link, which would point at this page. #}
 {% set nav_current = 'settings' %}
 
-{% block title %}Settings · {{ site_title }}{% endblock %}
+{% block title %}{{ tr('Settings ·') }} {{ site_title }}{% endblock %}
 
 {% block content %}
 <div class="settings">
-    <p><a class="search__clear" href="{{ server_path }}{{ back_url }}">&larr; Back to gallery</a></p>
-    <h1>Settings</h1>
-    <p class="stats">Changes take effect on the next page you load. Nothing here
-       needs the container restarted.</p>
+    <p><a class="search__clear" href="{{ server_path }}{{ back_url }}">{{ tr('← Back to gallery') }}</a></p>
+    <h1>{{ tr('Settings') }}</h1>
+    <p class="stats">{{ tr('Changes take effect on the next page you load. Nothing here needs the container restarted.') }}</p>
 
     {% if flash %}
-        <p class="alert alert--{{ flash.type }}" role="alert">{{ flash.message }}</p>
+        <p class="alert alert--{{ flash.type }}" role="alert">{{ tr(flash.message) }}</p>
     {% endif %}
 
     {% if errors is not empty %}
-        <p class="alert alert--error" role="alert">Nothing was saved — check the
-           {{ errors|length == 1 ? 'field marked below' : 'fields marked below' }}.</p>
+        <p class="alert alert--error" role="alert">{{ tr('Nothing was saved — check the') }}
+           {{ errors|length == 1 ? tr('field marked below') : tr('fields marked below') }}.</p>
     {% endif %}
 
     <form method="post" action="{{ server_path }}/settings" class="settings__form">
         {{ csrf_field() }}
 
         <section class="panel form-section">
-            <h2 class="form-section__title">Presentation</h2>
+            <h2 class="form-section__title">{{ tr('Presentation') }}</h2>
 
-            {{ form.text('site_title', 'Site title', values.site_title, errors.site_title|default(null),
-                         'Shown in the header and the browser tab. It does not rename the installed app.', 60) }}
+            {{ form.text('site_title', tr('Site title'), values.site_title, errors.site_title|default(null),
+                         tr('Shown in the header and the browser tab. It does not rename the installed app.'), 60) }}
+
+            {{ form.select('language', tr('Language'), values.language,
+                           [{value:'en', label:'English'}, {value:'fr', label:'Français'}],
+                           errors.language|default(null)) }}
 
             {# "Desktop only" is the reader's view of it and the right one for a
                hint: a phone has no pager to apply this to. The number does still
                size the infinite-scroll batches, but that is invisible while
                scrolling, and saying so made the hint longer and less useful. #}
-            {{ form.number('images_per_page', 'Posters per page', values.images_per_page, 1, 200,
+            {{ form.number('images_per_page', tr('Posters per page'), values.images_per_page, 1, 200,
                            errors.images_per_page|default(null),
-                           'Desktop only. A phone scrolls continuously instead.') }}
+                           tr('Desktop only. A phone scrolls continuously instead.')) }}
 
-            {{ form.select('default_sort', 'Default sort', values.default_sort, sort_options,
+            {{ form.select('default_sort', tr('Default sort'), values.default_sort, sort_options,
                            errors.default_sort|default(null),
-                           'The order the gallery opens in. Anyone can still change it while browsing.') }}
+                           tr('The order the gallery opens in. Anyone can still change it while browsing.')) }}
 
-            {{ form.checkbox('ignore_articles', 'Ignore leading “a”, “an”, and “the” when sorting',
+            {{ form.checkbox('ignore_articles', tr('Ignore leading “a”, “an”, and “the” when sorting'),
                              values.ignore_articles) }}
 
-            {{ form.number('max_file_size', 'Maximum upload size', values.max_file_size, 1, 100,
-                           errors.max_file_size|default(null), null, 'MB') }}
+            {{ form.number('max_file_size', tr('Maximum upload size'), values.max_file_size, 1, 100,
+                           errors.max_file_size|default(null), null, tr('MB')) }}
         </section>
 
         <section class="panel form-section">
             <h2 class="form-section__title">Plex</h2>
 
-            {{ form.number('plex_connect_timeout', 'Connect timeout', values.plex_connect_timeout, 1, 300,
+            {{ form.number('plex_connect_timeout', tr('Connect timeout'), values.plex_connect_timeout, 1, 300,
                            errors.plex_connect_timeout|default(null),
-                           'How long to wait for your server to answer at all.', 'seconds') }}
+                           tr('How long to wait for your server to answer at all.'), tr('seconds')) }}
 
-            {{ form.number('plex_request_timeout', 'Request timeout', values.plex_request_timeout, 1, 300,
+            {{ form.number('plex_request_timeout', tr('Request timeout'), values.plex_request_timeout, 1, 300,
                            errors.plex_request_timeout|default(null),
-                           'How long to wait for a single request to finish. Large libraries need more.',
-                           'seconds') }}
+                           tr('How long to wait for a single request to finish. Large libraries need more.'),
+                           tr('seconds')) }}
 
-            {{ form.checkbox('remove_overlay_label', 'Remove Kometa’s “Overlay” label when sending a poster',
+            {{ form.checkbox('remove_overlay_label', tr('Remove Kometa’s “Overlay” label when sending a poster'),
                              values.remove_overlay_label,
-                             'Lets Kometa redraw its overlay on the poster you sent.') }}
+                             tr('Lets Kometa redraw its overlay on the poster you sent.')) }}
         </section>
 
         {# The one section on this screen that does not apply on the next page
            load. The tick is hourly, so saying "takes effect immediately" here
            would be a promise the scheduler cannot keep. #}
         <section class="panel form-section">
-            <h2 class="form-section__title">Auto-import</h2>
-            <p class="field__hint">Re-import from Plex on a schedule, so new media
-               shows up without anyone opening Marquee. Changes here apply from the
-               next scheduled run rather than on your next page load.</p>
+            <h2 class="form-section__title">{{ tr('Auto-import') }}</h2>
+            <p class="field__hint">{{ tr('Re-import from Plex on a schedule, so new media shows up without anyone opening Marquee. Changes here apply from the next scheduled run rather than on your next page load.') }}</p>
 
-            {{ form.checkbox('auto_import', 'Import from Plex on a schedule', values.auto_import) }}
+            {{ form.checkbox('auto_import', tr('Import from Plex on a schedule'), values.auto_import) }}
 
-            {{ form.select('auto_import_interval', 'How often', values.auto_import_interval, interval_options,
+            {{ form.select('auto_import_interval', tr('How often'), values.auto_import_interval, interval_options,
                            errors.auto_import_interval|default(null)) }}
 
             {% set hours = [] %}
             {% for hour in 0..23 %}
                 {% set hours = hours|merge([{value:hour, label:'%02d:00'|format(hour)}]) %}
             {% endfor %}
-            {{ form.select('auto_import_hour', 'Scan hour (' ~ import_timezone ~ ')', values.auto_import_hour,
+            {{ form.select('auto_import_hour', tr('Scan hour (') ~ import_timezone ~ ')', values.auto_import_hour,
                            hours, errors.auto_import_hour|default(null),
-                           'For shorter intervals, scans repeat around this hour. For example, 02:00 every 6 hours also runs at 08:00, 14:00 and 20:00.') }}
+                           tr('For shorter intervals, scans repeat around this hour. For example, 02:00 every 6 hours also runs at 08:00, 14:00 and 20:00.')) }}
 
             {% set auto_import_types %}
-                {{ form.checkbox('auto_import_movies', 'Movies', values.auto_import_movies) }}
-                {{ form.checkbox('auto_import_shows', 'TV Shows', values.auto_import_shows) }}
-                {{ form.checkbox('auto_import_seasons', 'TV Seasons', values.auto_import_seasons) }}
-                {{ form.checkbox('auto_import_collections', 'Collections', values.auto_import_collections) }}
+                {{ form.checkbox('auto_import_movies', tr('Movies'), values.auto_import_movies) }}
+                {{ form.checkbox('auto_import_shows', tr('TV Shows'), values.auto_import_shows) }}
+                {{ form.checkbox('auto_import_seasons', tr('TV Seasons'), values.auto_import_seasons) }}
+                {{ form.checkbox('auto_import_collections', tr('Collections'), values.auto_import_collections) }}
             {% endset %}
-            {{ form.checkbox_group('auto_import_types', 'What to import', auto_import_types,
-                                   'With none of these selected, a scheduled run does nothing.') }}
+            {{ form.checkbox_group('auto_import_types', tr('What to import'), auto_import_types,
+                                   tr('With none of these selected, a scheduled run does nothing.')) }}
 
             {# Deliberately narrower than the import screen's Lock choice, which
                covers every item in the chosen libraries: a scheduled run locks only
                the posters it downloads. The hint names the two things people get
                wrong (posters already imported, turning it off, and how to unlock), and must stay
                in step with the README's "Locking posters in Plex" section. #}
-            {{ form.checkbox('auto_import_lock', 'Lock imported posters in Plex', values.auto_import_lock,
-                             'Each scheduled run locks the posters it downloads (new items, and posters that changed in Plex), so a Plex metadata refresh can’t replace them. Posters imported before you turn this on aren’t locked: to lock those, run an import with Lock chosen. Turning this off stops new locks, but doesn’t unlock anything. To unlock posters, run an import with Unlock chosen. That also unlocks posters you changed in Marquee.') }}
+            {{ form.checkbox('auto_import_lock', tr('Lock imported posters in Plex'), values.auto_import_lock,
+                             tr('Each scheduled run locks the posters it downloads (new items, and posters that changed in Plex), so a Plex metadata refresh can’t replace them. Posters imported before you turn this on aren’t locked: to lock those, run an import with Lock chosen. Turning this off stops new locks, but doesn’t unlock anything. To unlock posters, run an import with Unlock chosen. That also unlocks posters you changed in Marquee.')) }}
         </section>
 
         <section class="panel form-section">
-            <h2 class="form-section__title">Session</h2>
+            <h2 class="form-section__title">{{ tr('Session') }}</h2>
 
-            {{ form.number('session_duration', 'Stay signed in for', values.session_duration, 1, 365,
+            {{ form.number('session_duration', tr('Stay signed in for'), values.session_duration, 1, 365,
                            errors.session_duration|default(null),
-                           'Idle time, not total time — the window starts again every time you use Marquee.',
-                           'days') }}
+                           tr('Idle time, not total time — the window starts again every time you use Marquee.'),
+                           tr('days')) }}
         </section>
 
         <section class="panel form-section">
-            <h2 class="form-section__title">Updates</h2>
+            <h2 class="form-section__title">{{ tr('Updates') }}</h2>
 
-            {{ form.checkbox('update_check', 'Check GitHub for a newer release', values.update_check,
-                             'Marquee shows a note when one is available. It never updates itself.') }}
+            {{ form.checkbox('update_check', tr('Check GitHub for a newer release'), values.update_check,
+                             tr('Marquee shows a note when one is available. It never updates itself.')) }}
         </section>
 
         {# The section this whole screen was worth building for. Excluding a
            library used to mean typing its name into a compose file, where a
            misspelling excluded nothing and said nothing. #}
         <section class="panel form-section">
-            <h2 class="form-section__title">Libraries</h2>
-            <p class="field__hint">An excluded library is invisible to the whole of
-               Marquee: it is not offered for import, nothing is imported from it,
-               and posters already imported from it show up as orphans.</p>
+            <h2 class="form-section__title">{{ tr('Libraries') }}</h2>
+            <p class="field__hint">{{ tr('An excluded library is invisible to the whole of Marquee: it is not offered for import, nothing is imported from it, and posters already imported from it show up as orphans.') }}</p>
 
             {% if not plex_configured %}
-                <p class="field__hint">Connect Marquee to Plex to choose libraries.</p>
+                <p class="field__hint">{{ tr('Connect Marquee to Plex to choose libraries.') }}</p>
             {% elseif libraries_error %}
-                <p class="alert alert--warning" role="status">{{ libraries_error }}</p>
-                <p class="field__hint">Your libraries cannot be listed right now, so
-                   they cannot be changed here. Saving leaves your current
-                   exclusions exactly as they are.</p>
+                <p class="alert alert--warning" role="status">{{ tr(libraries_error) }}</p>
+                <p class="field__hint">{{ tr('Your libraries cannot be listed right now, so they cannot be changed here. Saving leaves your current exclusions exactly as they are.') }}</p>
             {% elseif libraries is empty %}
-                <p class="field__hint">Your server reports no movie or TV libraries.</p>
+                <p class="field__hint">{{ tr('Your server reports no movie or TV libraries.') }}</p>
             {% else %}
                 {% set library_boxes %}
                     {% for library in libraries %}
@@ -148,8 +145,8 @@
                                          library.title, 'excluded-' ~ loop.index) }}
                     {% endfor %}
                 {% endset %}
-                {{ form.checkbox_group('excluded_libraries', 'Libraries to exclude', library_boxes,
-                                       'Select a library to exclude it.') }}
+                {{ form.checkbox_group('excluded_libraries', tr('Libraries to exclude'), library_boxes,
+                                       tr('Select a library to exclude it.')) }}
             {% endif %}
 
             {# Kept by a save rather than dropped by it, so a renamed or removed
@@ -157,9 +154,7 @@
                else. Listed because a preserved entry nobody can see is one
                nobody can remove. #}
             {% if unreported_exclusions is not empty %}
-                <p class="field__hint">These are excluded but are not on your server
-                   right now — renamed, removed, or on a server that is not
-                   answering. They are kept until you clear them:</p>
+                <p class="field__hint">{{ tr('These are excluded but are not on your server right now — renamed, removed, or on a server that is not answering. They are kept until you clear them:') }}</p>
                 <ul class="settings__stale">
                     {% for name in unreported_exclusions %}
                         <li><code>{{ name }}</code></li>
@@ -170,7 +165,7 @@
                    exclusion look stale and this control look like the way to
                    tidy them up. #}
                 {% if libraries is not empty %}
-                    {{ form.checkbox('clear_unreported', 'Clear the exclusions listed above', false) }}
+                    {{ form.checkbox('clear_unreported', tr('Clear the exclusions listed above'), false) }}
                 {% endif %}
             {% endif %}
         </section>
@@ -178,13 +173,11 @@
         {# Only the titles to put back are submitted, never the whole list: a page
            left open since yesterday must not undo what was hidden since. #}
         <section class="panel form-section">
-            <h2 class="form-section__title">Poster Wall</h2>
+            <h2 class="form-section__title">{{ tr('Poster Wall') }}</h2>
 
             {% if hidden_titles is empty %}
-                <p class="field__hint">Nothing is hidden from the Poster Wall. To hide a
-                   movie or TV show, choose <strong>Hide from wall</strong> on its poster
-                   in the gallery. To hide every movie in a collection at once, choose
-                   <strong>Hide all from wall</strong> on the collection's poster.</p>
+                <p class="field__hint">{{ tr('Nothing is hidden from the Poster Wall. To hide a movie or TV show, choose') }} <strong>{{ tr('Hide from wall') }}</strong> {{ tr('on its poster in the gallery. To hide every movie in a collection at once, choose') }}
+                   <strong>{{ tr('Hide all from wall') }}</strong> {{ tr('on the collection\'s poster.') }}</p>
             {% else %}
                 {% set hidden_boxes %}
                     {# Only ticks or clears the boxes; Save is still what applies it. The
@@ -193,12 +186,12 @@
                     {% if hidden_titles|length > 1 %}
                         {% set unselected = hidden_titles|filter(hidden => hidden.ratingKey not in values.wall_show) %}
                         <button type="button" class="btn btn--small checkbox-list__all" data-select-all>
-                            {{- unselected is empty ? 'Unselect all' : 'Select all' -}}
+                            {{- unselected is empty ? tr('Unselect all') : tr('Select all') -}}
                         </button>
                     {% endif %}
                     {% for hidden in hidden_titles %}
                         {{ form.checkbox('wall_show[]',
-                                         hidden.title ~ ' · ' ~ (hidden.type.value == 'movie' ? 'Movie' : 'TV show'),
+                                         hidden.title ~ ' · ' ~ (hidden.type.value == 'movie' ? tr('Movie') : tr('TV show')),
                                          hidden.ratingKey in values.wall_show, null,
                                          hidden.ratingKey, 'wall-show-' ~ loop.index) }}
                     {% endfor %}
@@ -209,18 +202,18 @@
                 {% if hidden_titles|length > 12 %}
                     {% set hidden_boxes %}
                         <details class="disclosure"{{ values.wall_show is not empty ? ' open' }}>
-                            <summary class="disclosure__summary">{{ hidden_titles|length }} hidden titles</summary>
+                            <summary class="disclosure__summary">{{ hidden_titles|length }} {{ tr('hidden titles') }}</summary>
                             <div class="checkbox-list checkbox-list--stacked">{{ hidden_boxes }}</div>
                         </details>
                     {% endset %}
                 {% endif %}
-                {{ form.checkbox_group('hidden_from_wall', 'Hidden from the wall', hidden_boxes,
-                                       'Select a title to show it on the wall again.', true) }}
+                {{ form.checkbox_group('hidden_from_wall', tr('Hidden from the wall'), hidden_boxes,
+                                       tr('Select a title to show it on the wall again.'), true) }}
             {% endif %}
         </section>
 
         <div class="settings__actions">
-            <button type="submit" class="btn btn--accent">Save settings</button>
+            <button type="submit" class="btn btn--accent">{{ tr('Save settings') }}</button>
         </div>
     </form>
 
@@ -229,15 +222,13 @@
        connection screen gives the variables whose capability no longer exists. #}
     {% if superseded is not empty %}
         <div class="alert alert--warning" role="status">
-            <p><strong>Some settings are still in your compose file.</strong>
-               Marquee manages these here now, and the values you had set were
-               carried over, so nothing about how it behaves has changed.</p>
+            <p><strong>{{ tr('Some settings are still in your compose file.') }}</strong>
+               {{ tr('Marquee manages these here now, and the values you had set were carried over, so nothing about how it behaves has changed.') }}</p>
             <p>{% for name in superseded %}<code>{{ name }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>
-            <p>Delete them from your compose file and run
+            <p>{{ tr('Delete them from your compose file and run') }}
                <code>docker compose up -d</code>.
-               <strong>Recreating the container is what clears this notice</strong>
-               — <code>docker compose restart</code> is not enough, because the
-               environment is only read when the container starts.</p>
+               <strong>{{ tr('Recreating the container is what clears this notice') }}</strong>
+               — <code>docker compose restart</code> {{ tr('is not enough, because the environment is only read when the container starts.') }}</p>
         </div>
     {% endif %}
 </div>

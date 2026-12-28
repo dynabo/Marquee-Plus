@@ -51,6 +51,7 @@ use App\Settings\SupersededEnvironment;
 use App\Support\Env;
 use App\Support\Session\NativeSession;
 use App\Support\Session\SessionInterface;
+use App\Support\Translator;
 use App\Version\GitHubLatestReleaseProvider;
 use App\Version\LatestReleaseProvider;
 use App\Version\VersionService;
@@ -90,6 +91,8 @@ function buildContainer(array $overrides = [], ?ServerProfile $server = null): C
     $builder = new ContainerBuilder();
     $builder->addDefinitions([
         ServerProfile::class => $server ?? ServerProfile::primary(),
+        CsrfMiddleware::class => \DI\autowire()->constructorParameter('translator', \DI\get(Translator::class)),
+        NowPlayingService::class => \DI\autowire()->constructorParameter('translator', \DI\get(Translator::class)),
         // Each server has its own services. The second session
         // reads the other owner's keys from the already active PHP session.
         'copy.target' => static function (ServerProfile $server): ?CopyDestination {
@@ -102,6 +105,7 @@ function buildContainer(array $overrides = [], ?ServerProfile $server = null): C
 
             return $destination;
         },
+        \App\Poster\Edit\BackgroundSync::class => \DI\autowire()->constructorParameter('target', \DI\get('copy.target')),
         PosterCopyController::class => \DI\autowire()->constructorParameter('target', \DI\get('copy.target')),
         // The settings store comes first: every configuration object below is
         // resolved from it. Its own location cannot, which is why the data
@@ -251,6 +255,7 @@ function buildContainer(array $overrides = [], ?ServerProfile $server = null): C
             PlexConnectionStatus $connection,
             ServerProfile $server,
             Container $container,
+            Translator $translator,
         ): Twig {
             $twig = Twig::create(dirname(__DIR__) . '/templates', ['cache' => false]);
             // `site_title` names this install and is user-configurable;
@@ -268,6 +273,9 @@ function buildContainer(array $overrides = [], ?ServerProfile $server = null): C
                     return $server->second ? [$other, $current] : [$current, $other];
                 },
             ));
+            $twig->getEnvironment()->addFunction(new TwigFunction('tr', $translator->text(...)));
+            $twig->getEnvironment()->addGlobal('interface_language', $translator->language);
+            $twig->getEnvironment()->addGlobal('browser_messages', $translator->browserMessages());
             $twig->getEnvironment()->addGlobal('site_title', $config->siteTitle);
             $twig->getEnvironment()->addGlobal('app_name', AppConfig::APP_NAME);
             $twig->getEnvironment()->addGlobal('app_version', readVersion());

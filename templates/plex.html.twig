@@ -3,18 +3,18 @@
 {# Suppresses the header's own Import link, which would point at this page. #}
 {% set nav_current = 'import' %}
 
-{% block title %}Import from Plex · {{ site_title }}{% endblock %}
+{% block title %}{{ tr('Import from Plex ·') }} {{ site_title }}{% endblock %}
 
 {% block content %}
-    <p><a class="search__clear" href="{{ server_path }}{{ back_url }}">&larr; Back to gallery</a></p>
-    <h1>Import from Plex</h1>
+    <p><a class="search__clear" href="{{ server_path }}{{ back_url }}">{{ tr('← Back to gallery') }}</a></p>
+    <h1>{{ tr('Import from Plex') }}</h1>
 
     {% if flash %}
-        <p class="alert alert--{{ flash.type }}" role="alert">{{ flash.message }}</p>
+        <p class="alert alert--{{ flash.type }}" role="alert">{{ tr(flash.message) }}</p>
     {% endif %}
 
     {% if error %}
-        <p class="alert" role="alert">{{ error }}</p>
+        <p class="alert" role="alert">{{ tr(error) }}</p>
     {% elseif libraries is empty %}
         <div class="panel">
             {% if has_exclusions %}
@@ -22,10 +22,9 @@
                    exclusions are chosen in Marquee now, and sending someone to
                    edit a compose file would send them somewhere that no longer
                    configures anything. #}
-                <p>No libraries are available to import — every one of them is
-                   excluded. Change that in <a href="{{ server_path }}/settings">Settings</a>.</p>
+                <p>{{ tr('No libraries are available to import — every one of them is excluded. Change that in') }} <a href="{{ server_path }}/settings">{{ tr('Settings') }}</a>.</p>
             {% else %}
-                <p>No movie or TV libraries were found on your Plex server.</p>
+                <p>{{ tr('No movie or TV libraries were found on your Plex server.') }}</p>
             {% endif %}
         </div>
     {% else %}
@@ -51,22 +50,22 @@
             {{ csrf_field() }}
 
             <fieldset class="fieldset">
-                <legend>Step 1 — What do you want to import?</legend>
+                <legend>{{ tr('Step 1 — What do you want to import?') }}</legend>
                 <div class="choice-row">
                     {% for type in mediaTypes %}
                         <label class="choice">
                             <input type="radio" name="types[]" value="{{ type.value }}"
                                    x-model="type" @change="sections = []">
-                            <span>{{ type.label }}</span>
+                            <span>{{ tr(type.label) }}</span>
                         </label>
                     {% endfor %}
                 </div>
             </fieldset>
 
             <fieldset class="fieldset" x-show="type" x-cloak>
-                <legend>Step 2 — Which libraries?</legend>
+                <legend>{{ tr('Step 2 — Which libraries?') }}</legend>
                 <p class="check__hint" x-show="available === 0">
-                    None of your Plex libraries can provide this content type.
+                    {{ tr('None of your Plex libraries can provide this content type.') }}
                 </p>
                 {% for library in libraries %}
                     {% set compat = library.isMovie
@@ -75,7 +74,7 @@
                     <label class="check" x-show="{{ compat|raw }}" x-cloak>
                         <input type="checkbox" name="sections[]" value="{{ library.key }}" x-model="sections">
                         {{ library.title }}
-                        <span class="check__meta">({{ library.isMovie ? 'Movies' : 'TV' }})</span>
+                        <span class="check__meta">({{ library.isMovie ? tr('Movies') : 'TV' }})</span>
                     </label>
                 {% endfor %}
             </fieldset>
@@ -93,7 +92,7 @@
                import does is on screen while it can. #}
             <label class="check" x-show="ready" x-cloak>
                 <input type="checkbox" name="force" value="1">
-                Re-download unchanged posters
+                {{ tr('Re-download unchanged posters') }}
             </label>
 
             {# Shown on `ready` for exactly the reason the re-download box above is:
@@ -109,23 +108,21 @@
                section explains the difference, and this hint must stay in step
                with it. #}
             <fieldset class="fieldset fieldset--set-apart" x-show="ready" x-cloak>
-                <legend>Plex poster lock</legend>
+                <legend>{{ tr('Plex poster lock') }}</legend>
                 <label class="check">
                     <input type="radio" name="lock" value="leave" checked>
-                    Leave as is
+                    {{ tr('Leave as is') }}
                 </label>
                 <label class="check">
                     <input type="radio" name="lock" value="lock">
-                    Lock
+                    {{ tr('Lock') }}
                 </label>
                 <label class="check">
                     <input type="radio" name="lock" value="unlock">
-                    Unlock
+                    {{ tr('Unlock') }}
                 </label>
                 <p class="check__hint">
-                    Lock stops a Plex metadata refresh from replacing the posters of
-                    every item in these libraries, changed or not. Unlock lets Plex
-                    choose again, including for posters you changed in Marquee.
+                    {{ tr('Lock stops a Plex metadata refresh from replacing the posters of every item in these libraries, changed or not. Unlock lets Plex choose again, including for posters you changed in Marquee.') }}
                 </p>
             </fieldset>
 
@@ -134,16 +131,16 @@
                instead of never meeting it — and because that also keeps it pressable,
                the form's @submit and runImport() both refuse the same condition. #}
             <button type="submit" class="btn btn--accent"
-                    :aria-disabled="!ready || importing ? 'true' : 'false'">Import</button>
+                    :aria-disabled="!ready || importing ? 'true' : 'false'">{{ tr('Import') }}</button>
 
             <div class="overlay" x-show="importing" x-cloak style="display:none">
                 <div class="overlay__box">
                     <div class="spinner"></div>
-                    <p><strong>Importing from Plex&hellip;</strong></p>
-                    <p class="stats">This can take a while for large libraries. Please keep this page open.</p>
+                    <p><strong>{{ tr('Importing from Plex…') }}</strong></p>
+                    <p class="stats">{{ tr('This can take a while for large libraries. Please keep this page open.') }}</p>
                 </div>
             </div>
         </form>
-        <p class="stats">Plex is the source of truth &mdash; importing overwrites any posters you&rsquo;ve changed there.</p>
+        <p class="stats">{{ tr('Plex is the source of truth — importing overwrites any posters you’ve changed there.') }}</p>
     {% endif %}
 {% endblock %}

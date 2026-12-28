@@ -156,6 +156,21 @@ final class PosterWallTest extends AppTestCase
         );
     }
 
+    public function testFrenchWallTranslatesOnlyInterfaceText(): void
+    {
+        $sessions = [new PlexSession(PlexSessionType::Movie, 'Settings', 'Movies', false, '/t/1', year: 2021)];
+        $app = $this->makeConnectedApp(
+            ['POSTERS_DIR' => $this->postersDir, 'UI_LANGUAGE' => 'fr'],
+            [PlexClient::class => static fn (): FakePlexClient => new FakePlexClient(sessions: $sessions)],
+        );
+        $wall = (string) $this->get($app, '/wall')->getBody();
+        self::assertStringContainsString('Lecture en cours', $wall);
+        $payload = (string) $this->get($app, '/wall/streams')->getBody();
+        self::assertStringContainsString('"title":"Settings"', $payload);
+        self::assertStringContainsString('"user":"Movies"', $payload);
+        self::assertStringContainsString('Film', $payload);
+    }
+
     public function testStreamsEndpointReportsNowPlaying(): void
     {
         $app = $this->appWithSessions([

@@ -57,7 +57,7 @@
        than to a literal, because a literal on each side is the arrangement that let
        them drift in the first place. #}
     <div class="modal__panel" role="dialog" aria-modal="true"
-         aria-label="Support Development" tabindex="-1">
+         aria-label="{{ tr('Support Development') }}" tabindex="-1">
         {# Hidden on desktop, the drag target on a phone. Must be a real element
            and a different one from the scrolling body; see the note in
            _overlays.html.twig. #}
@@ -75,15 +75,13 @@
                shared icon set rather than ported from the site, so it is one glyph
                in one drawing style. #}
             <span class="support-ask__mark" aria-hidden="true">{{ icons.icon('support', 20) }}</span>
-            <h2 class="support-ask__title">Support Development</h2>
+            <h2 class="support-ask__title">{{ tr('Support Development') }}</h2>
             <button type="button" class="modal__close" @click="supportOpen = false"
-                    aria-label="Close">&times;</button>
+                    aria-label="{{ tr('Close') }}">&times;</button>
         </div>
         <div class="modal__body support-ask">
             <p class="support-ask__text">
-                Marquee is free and always will be. If it earned a spot in your setup, you can
-                throw a few dollars at ongoing development &mdash; or, let's be honest, at another
-                hard drive for my Plex server that I absolutely need and can definitely justify.
+                {{ tr('Marquee is free and always will be. If it earned a spot in your setup, you can throw a few dollars at ongoing development — or, let\'s be honest, at another hard drive for my Plex server that I absolutely need and can definitely justify.') }}
             </p>
             {# Dismisses on the way out, like every other new-tab destination in the
                application — the menu tray closes itself when Poster Wall is chosen
@@ -92,7 +90,7 @@
                dialog still asking. #}
             <a class="btn btn--accent support-ask__cta" @click="supportOpen = false"
                href="https://www.buymeacoffee.com/jeremehancock" target="_blank" rel="noopener">
-                Buy me a coffee
+                {{ tr('Buy me a coffee') }}
             </a>
         </div>
     </div>

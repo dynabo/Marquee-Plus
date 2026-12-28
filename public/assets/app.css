@@ -2221,6 +2221,12 @@ h1 {
     }
 }
 
+@container (width < 210px) {
+    html:lang(fr) .card__overlay .card__action-ico { display: none; }
+    html:lang(fr) .card__overlay .card__actions { gap: 3px; }
+    html:lang(fr) .card__overlay .btn { padding: 3px 2px; line-height: 1.15; font-size: .75rem; }
+}
+
 .card__action-ico {
     display: inline-flex;
     align-items: center;
@@ -2744,6 +2750,7 @@ h1 {
     margin-top: 18px;
 }
 
+.copy-poster.is-background { aspect-ratio: 16 / 9; }
 .copy-poster {
     width: 100%;
     aspect-ratio: 2 / 3;
@@ -2923,8 +2930,12 @@ h1 {
     .artwork-editor {
         display: flex;
         flex-direction: column;
-        height: min(620px, 88dvh);
+        width: min(1000px, 95vw);
+        height: min(810px, 92dvh);
     }
+    .artwork-editor .find-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+    .artwork-editor.artwork-wide .find-grid { grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); }
+    .artwork-editor .poster-groups { max-height: none; overflow: visible; }
     .artwork-editor .modal__body {
         overflow-y: auto;
         overscroll-behavior: contain;
@@ -3736,7 +3747,16 @@ h1 {
 @media (max-width: 640px) {
     html[data-server-path] .topnav { order: 1; }
     html[data-server-path] .topbar { padding-inline: 14px; }
-    .artwork-editor { height: 85dvh; }
+    .modal .artwork-editor { height: 91dvh; max-height: 91dvh; }
+    html:lang(fr) .artwork-editor .modal__tabs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 4px;
+    }
+    html:lang(fr) .modal__tabs button { padding: 8px 3px; }
+    html:lang(fr) .modal--copy .modal__head h2 { font-size: 1rem; text-wrap: balance; }
+    html:lang(fr) .artwork-modes .btn { flex: 1 1 40%; padding-inline: 5px; }
+    html:lang(fr) .artwork-editor .form input { max-width: 100%; min-width: 0; }
     .server-switch {
         max-width: calc(100% - 88px);
         margin: 0 4px;

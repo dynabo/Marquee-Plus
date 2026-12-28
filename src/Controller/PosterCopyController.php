@@ -14,6 +14,7 @@ use App\Poster\Edit\CopyDestination;
 use App\Poster\PosterCategory;
 use App\Poster\PosterStorage;
 use App\Support\Session\SessionInterface;
+use App\Support\Translator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use RuntimeException;
@@ -24,6 +25,7 @@ final readonly class PosterCopyController
     private const PENDING = 'poster_copy';
 
     public function __construct(
+        private readonly Translator $translator,
         private ServerBadge $badge,
         private PlexConfig $plex,
         private PlexItemRepository $items,
@@ -85,7 +87,7 @@ final readonly class PosterCopyController
                 'token' => $token, 'fingerprint' => $fingerprint, 'expires' => time() + 300,
             ]);
             $title = $match->mediaType === 'season'
-                ? $match->parentTitle . ' · Season ' . $match->seasonNumber
+                ? $match->parentTitle . ($this->translator->language === 'fr' ? ' · Saison ' : ' · Season ') . $match->seasonNumber
                 : $match->title . ($match->year ? " ({$match->year})" : '');
 
             return $this->reply($response, 'offer', details: [
@@ -121,6 +123,7 @@ final readonly class PosterCopyController
     /** @param array<string, string> $details */
     private function reply(ResponseInterface $response, string $status, string $message = '', array $details = []): ResponseInterface
     {
+        $message = $this->translator->text($message);
         $response->getBody()->write(json_encode(compact('status', 'message') + $details, JSON_THROW_ON_ERROR));
 
         return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');

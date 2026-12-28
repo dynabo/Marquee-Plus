@@ -4,7 +4,7 @@
 {% import 'partials/_transitions.html.twig' as tx %}
 {% import 'partials/gallery_results.html.twig' as cards %}
 
-{% block title %}{{ view.label }} · {{ site_title }}{% endblock %}
+{% block title %}{{ tr(view.label) }} · {{ site_title }}{% endblock %}
 
 {# One group of Plex poster candidates. `source` is an Alpine expression naming
    the array, so both groups render from one piece of markup. The whole group is
@@ -32,13 +32,13 @@
                     <figure class="find-item" x-data="{ loaded: false }">
                         <div class="find-item__frame">
                             <template x-if="poster.selected">
-                                <span class="find-item__badge">In use</span>
+                                <span class="find-item__badge">{{ tr('In use') }}</span>
                             </template>
                             {# A button, so it can be reached and opened by keyboard. #}
                             <button type="button" class="find-item__open"
                                     @click="openPlexPreview(poster)"
-                                    :aria-label="'Preview poster ' + (index + 1) + ', {{ label }}' + (poster.selected ? ', in use' : '')"
-                                    :data-tooltip="poster.selected ? 'The poster Plex is using now — click to preview' : 'Click to preview'">
+                                    :aria-label="'{{ tr('Preview poster') }} ' + (index + 1) + ', {{ label }}' + (poster.selected ? '{{ tr(', in use') }}' : '')"
+                                    :data-tooltip="poster.selected ? '{{ tr('The poster Plex is using now — click to preview') }}' : '{{ tr('Click to preview') }}'">
                                 <img class="find-item__img" :src="poster.thumb" alt="" loading="lazy"
                                      :class="loaded ? 'is-loaded' : ''"
                                      @load="loaded = true" @error="loaded = true">
@@ -69,7 +69,7 @@
      @gallery:done.window="change.open = false">
 
     {% if flash %}
-        <p class="alert alert--{{ flash.type }}" role="alert">{{ flash.message }}</p>
+        <p class="alert alert--{{ flash.type }}" role="alert">{{ tr(flash.message) }}</p>
     {% endif %}
 
     {# Carry the active search and the current sort into every tab so switching
@@ -89,7 +89,7 @@
     {% set tab_query = tab_query ~ (tab_query is not empty ? '&' : '') ~ 'sort=' ~ sort %}
     {# Short labels drop the "TV " prefix so all five tabs fit the phone tab bar
        under their icons; the full label stays as the link's accessible name. #}
-    {% set tab_short = { 'all': 'All', 'movies': 'Movies', 'tv-shows': 'Shows', 'tv-seasons': 'Seasons', 'collections': 'Collections' } %}
+    {% set tab_short = { 'all': tr('All'), 'movies': tr('Movies'), 'tv-shows': tr('Shows'), 'tv-seasons': tr('Seasons'), 'collections': tr('Collections') } %}
     {# Tabs and toolbar are pinned as one block on a pointer/desktop screen, so
        every category, search, and sort stay reachable at any scroll position.
        They are wrapped rather than pinned individually: two siblings both stuck
@@ -105,10 +105,10 @@
             {% for tab in tabs %}
                 <a class="tab {{ tab.active ? 'tab--active' : '' }}"
                    href="{{ server_path }}/library/{{ tab.value }}{{ tab_query is not empty ? '?' ~ tab_query : '' }}"
-                   aria-label="{{ tab.label }}" {{ tab.active ? 'aria-current="page"' : '' }}>
+                   aria-label="{{ tr(tab.label) }}" {{ tab.active ? 'aria-current="page"' : '' }}>
                     <span class="tab__icon" aria-hidden="true">{{ icons.icon(tab.value) }}</span>
-                    <span class="tab__text" aria-hidden="true">{{ tab.label }}</span>
-                    <span class="tab__text tab__text--short" aria-hidden="true">{{ tab_short[tab.value] ?? tab.label }}</span>
+                    <span class="tab__text" aria-hidden="true">{{ tr(tab.label) }}</span>
+                    <span class="tab__text tab__text--short" aria-hidden="true">{{ tr(tab_short[tab.value] ?? tab.label) }}</span>
                 </a>
             {% endfor %}
         </nav>
@@ -139,7 +139,7 @@
                the sort branch in gallery.js. #}
             <form class="search" method="get" action="{{ base }}" role="search">
                 <input type="search" name="q" value="{{ query }}" autocomplete="off"
-                       placeholder="Search…" aria-label="Search">
+                       placeholder="{{ tr('Search…') }}" aria-label="{{ tr('Search') }}">
             </form>
             {# Likewise for the sort links: one of the two, the set first. This
                is why changing sort no longer drops out of a set. #}
@@ -149,11 +149,11 @@
             {# Phone-only affordance: opens the sort tray. The inline .sort group
                below stays for desktop. #}
             <button type="button" class="icon-btn sort-trigger" @click="sortOpen = true"
-                    aria-label="Sort order" data-tooltip="Sort">
+                    aria-label="{{ tr('Sort order') }}" data-tooltip="{{ tr('Sort') }}">
                 {{ icons.icon('sort') }}
             </button>
-            <div class="sort" role="group" aria-label="Sort order">
-                <span class="sort__label">Sort</span>
+            <div class="sort" role="group" aria-label="{{ tr('Sort order') }}">
+                <span class="sort__label">{{ tr('Sort') }}</span>
                 {{ sort_control.control(sort_state, base, sort_q, 'btn--small') }}
             </div>
         </div>
@@ -192,29 +192,29 @@
         <div class="modal__backdrop" @click="change.open = false"></div>
         {# Reserve the same space across source tabs while results load. #}
         <div class="modal__panel modal__panel--wide artwork-editor" :class="change.mode === 'background' ? 'artwork-wide' : ''"
-             role="dialog" aria-modal="true" :aria-label="change.mode === 'background' ? (artKind === 'thumbnail' ? 'Change thumbnail' : 'Change background') : change.mode === 'series' ? 'Series sets' : 'Change poster'" tabindex="-1">
+             role="dialog" aria-modal="true" :aria-label="change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Change thumbnail') }}' : '{{ tr('Change background') }}') : change.mode === 'series' ? '{{ tr('Series sets') }}' : '{{ tr('Change poster') }}'" tabindex="-1">
             {# Grab handle: hidden on desktop, the drag-to-dismiss target on a
                phone. A real element rather than a pseudo-element so touch can
                actually target it — see _overlays.html.twig. #}
             <div class="sheet__grip"><span class="sheet__handle"></span></div>
             <div class="modal__head">
-                <h2 x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? 'Change thumbnail' : 'Change background') : change.mode === 'series' ? 'Series sets' : 'Change poster'">Change poster</h2>
-                <button type="button" class="modal__close" @click="change.open = false" aria-label="Close">&times;</button>
+                <h2 x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Change thumbnail') }}' : '{{ tr('Change background') }}') : change.mode === 'series' ? '{{ tr('Series sets') }}' : '{{ tr('Change poster') }}'">{{ tr('Change poster') }}</h2>
+                <button type="button" class="modal__close" @click="change.open = false" aria-label="{{ tr('Close') }}">&times;</button>
             </div>
             <div class="modal__body">
                 <p class="stats" x-text="change.title"></p>
-                <div class="artwork-modes" role="group" aria-label="Artwork to change"
+                <div class="artwork-modes" role="group" aria-label="{{ tr('Artwork to change') }}"
                      x-show="change.linked && ['movies', 'tv-shows', 'tv-seasons'].includes(change.category)">
                     <button type="button" class="btn btn--small" :aria-pressed="change.mode === 'poster'"
-                            @click="artworkMode('poster')">Single poster</button>
+                            @click="artworkMode('poster')">{{ tr('Single poster') }}</button>
                     <button type="button" class="btn btn--small" :aria-pressed="change.mode === 'series'"
-                            x-show="change.category !== 'movies'" @click="artworkMode('series')">Series sets</button>
+                            x-show="change.category !== 'movies'" @click="artworkMode('series')">{{ tr('Series sets') }}</button>
                     <button type="button" class="btn btn--small" :aria-pressed="change.mode === 'background'"
-                            @click="artworkMode('background')">Background</button>
+                            @click="artworkMode('background')">{{ tr('Background') }}</button>
                 </div>
                 <div class="modal__tabs">
-                    <button type="button" :class="change.tab === 'upload' ? 'is-active' : ''" @click="change.tab = 'upload'">Upload</button>
-                    <button type="button" :class="change.tab === 'url' ? 'is-active' : ''" @click="change.tab = 'url'">From URL</button>
+                    <button type="button" :class="change.tab === 'upload' ? 'is-active' : ''" @click="change.tab = 'upload'">{{ tr('Upload') }}</button>
+                    <button type="button" :class="change.tab === 'url' ? 'is-active' : ''" @click="change.tab = 'url'">{{ tr('From URL') }}</button>
                     {# Shown for every poster, and openable for every poster, so the strip
                        keeps its shape from poster to poster. Hiding it would leave a user
                        who learned where the tab sits finding it gone with no reason given.
@@ -234,39 +234,39 @@
                        repeats the check at the point the request is made; see the note
                        there for why both. #}
                     <button type="button" :class="change.tab === 'plex' ? 'is-active' : ''"
-                            @click="change.tab = 'plex'; if (change.linked && !plexPosters.uploaded.length && !plexPosters.available.length && !plexPosters.loading) loadPlexPosters()">Plex Posters</button>
+                            @click="change.tab = 'plex'; if (change.linked && !plexPosters.uploaded.length && !plexPosters.available.length && !plexPosters.loading) loadPlexPosters()">{{ tr('Plex Posters') }}</button>
                     <button type="button" :class="change.tab === 'find' ? 'is-active' : ''"
-                            @click="change.tab = 'find'; if (!finder.sections.length && !finder.loading) findPosters()">Find Posters</button>
+                            @click="change.tab = 'find'; if (!finder.sections.length && !finder.loading) findPosters()">{{ tr('Find Posters') }}</button>
                 </div>
 
                 <div x-show="change.mode === 'background'">
-                    <div class="art-target" x-show="change.category === 'tv-seasons'">
-                        <select aria-label="Season or episode" class="input select"
+                    <div class="art-target" x-show="change.category === 'tv-seasons' || change.category === 'tv-shows'">
+                        <select aria-label="{{ tr('Season or episode') }}" class="input select"
                                 @change="episode = $el.value; artKind = 'background'; refreshTarget()">
-                            <option value="" :selected="!episode">Season background</option>
+                            <option value="" :selected="!episode" x-text="change.category === 'tv-shows' ? '{{ tr('Series background · Choose an episode') }}' : '{{ tr('Season background') }}'"></option>
                             <template x-for="ep in episodes" :key="ep.key">
-                                <option :value="ep.key" :selected="episode === ep.key" x-text="'E' + ep.number + ' · ' + ep.title"></option>
+                                <option :value="ep.key" :selected="episode === ep.key" x-text="(ep.season == null ? '' : 'S' + ep.season) + 'E' + ep.number + ' · ' + ep.title"></option>
                             </template>
                         </select>
-                        <select aria-label="Episode image" class="input select" x-show="episode"
+                        <select aria-label="{{ tr('Episode image') }}" class="input select" x-show="episode"
                                 :value="artKind" @change="artKind = $el.value; refreshTarget()">
-                            <option value="background">Background</option>
-                            <option value="thumbnail">Thumbnail</option>
+                            <option value="background">{{ tr('Background') }}</option>
+                            <option value="thumbnail">{{ tr('Thumbnail') }}</option>
                         </select>
                     </div>
-                    <p class="stats" x-text="artNotice || 'Landscape image (16:9). Only the selected item on this Plex server will change.'"></p>
+                    <p class="stats" x-text="artNotice || '{{ tr('Landscape image (16:9). You can confirm a copy if the other server has a unique match.') }}'"></p>
                 </div>
                 <div x-show="change.mode === 'series' && change.tab !== 'find'">
                     <p class="stats" x-show="artNotice" x-text="artNotice"></p>
                     <div class="art-target" x-show="seriesRows.length">
-                        <select aria-label="Poster in set" class="input select" @change="seriesIndex = Number($el.value); refreshTarget()">
+                        <select aria-label="{{ tr('Poster in set') }}" class="input select" @change="seriesIndex = Number($el.value); refreshTarget()">
                             <template x-for="(row, index) in seriesRows" :key="row.category + '/' + row.filename">
                                 <option :value="index" :selected="index === seriesIndex"
                                         x-text="(row.url ? '✓ ' : '') + row.type + ' · ' + row.title"></option>
                             </template>
                         </select>
                         <button type="button" class="btn" :disabled="!customRows().length"
-                                @click="reviewSeries()" x-text="'Review set (' + customRows().length + ')'"></button>
+                                @click="reviewSeries()" x-text="'{{ tr('Review set (') }}' + customRows().length + ')'"></button>
                     </div>
                 </div>
 
@@ -278,15 +278,15 @@
                    action and Enter still submits the URL field. #}
                 <div x-show="change.mode !== 'series' || seriesRows.length">
                     <form class="form" x-show="change.tab === 'upload'" @submit.prevent="openUploadPreview()">
-                        <label for="change-file">Image file (JPG, PNG, or WebP)</label>
+                        <label for="change-file">{{ tr('Image file (JPG, PNG, or WebP)') }}</label>
                         <input id="change-file" x-ref="changeFile" type="file" name="poster" accept="image/jpeg,image/png,image/webp" required>
-                        <button type="submit" class="btn btn--accent" x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? 'Preview thumbnail' : 'Preview background') : 'Upload poster'">Upload poster</button>
+                        <button type="submit" class="btn btn--accent" x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Preview thumbnail') }}' : '{{ tr('Preview background') }}') : '{{ tr('Upload poster') }}'">{{ tr('Upload poster') }}</button>
                     </form>
 
                     <form class="form" x-show="change.tab === 'url'" @submit.prevent="openUrlPreview()">
-                        <label for="change-url">Image URL</label>
+                        <label for="change-url">{{ tr('Image URL') }}</label>
                         <input id="change-url" x-ref="changeUrl" type="url" name="url" placeholder="https://…" required>
-                        <button type="submit" class="btn btn--accent" x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? 'Preview thumbnail' : 'Preview background') : 'Fetch poster'">Fetch poster</button>
+                        <button type="submit" class="btn btn--accent" x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Preview thumbnail') }}' : '{{ tr('Preview background') }}') : '{{ tr('Fetch poster') }}'">{{ tr('Fetch poster') }}</button>
                     </form>
 
                 </div>
@@ -311,26 +311,26 @@
                        Everything below is gated on change.linked so an unlinked poster
                        cannot also read as loading, as failed, or as having asked Plex and
                        come back empty-handed. #}
-                    <p class="alert" x-show="!change.linked">This poster is not linked to a Plex item.</p>
-                    <p class="stats" x-show="change.linked && plexPosters.loading">Reading posters from Plex…</p>
+                    <p class="alert" x-show="!change.linked">{{ tr('This poster is not linked to a Plex item.') }}</p>
+                    <p class="stats" x-show="change.linked && plexPosters.loading">{{ tr('Reading posters from Plex…') }}</p>
                     <p class="alert" x-show="change.linked && plexPosters.error && !plexPosters.loading" x-text="plexPosters.error"></p>
                     <p class="stats" x-show="change.linked && !plexPosters.loading && !plexPosters.error && (plexPosters.uploaded.length || plexPosters.available.length)">
-                        <span x-text="change.mode === 'background' ? 'Tap an image to preview it.' : 'Tap a poster to preview it.'">Tap a poster to preview it.</span>
+                        <span x-text="change.mode === 'background' ? '{{ tr('Tap an image to preview it.') }}' : '{{ tr('Tap a poster to preview it.') }}'">{{ tr('Tap a poster to preview it.') }}</span>
                     </p>
                     <div class="poster-groups" x-show="change.linked && !plexPosters.loading && !plexPosters.error">
-                        {{ _self.plex_group('Uploaded to Plex', 'plexPosters.uploaded') }}
-                        {{ _self.plex_group('Offered by Plex', 'plexPosters.available') }}
+                        {{ _self.plex_group(tr('Uploaded to Plex'), 'plexPosters.uploaded') }}
+                        {{ _self.plex_group(tr('Offered by Plex'), 'plexPosters.available') }}
                     </div>
                 </div>
 
                 <div x-show="change.tab === 'find'">
-                    <p class="stats" x-show="finder.loading">Finding posters…</p>
+                    <p class="stats" x-show="finder.loading">{{ tr('Finding posters…') }}</p>
                     <p class="alert" x-show="finder.error && !finder.loading" x-text="finder.error"></p>
                     <p class="alert" x-show="finder.notice && !finder.loading" x-text="finder.notice"></p>
                     <p class="stats" x-show="change.mode === 'series' && !finder.loading && !finder.error"
-                       x-text="finder.sections.length ? 'Choose a set to compare the series poster and each available season.' : 'No series sets found. Try Find Posters under Single poster.'"></p>
+                       x-text="finder.sections.length ? '{{ tr('Choose a set to compare the series poster and each available season.') }}' : '{{ tr('No series sets found. Try Find Posters under Single poster.') }}'"></p>
                     <p class="stats" x-show="change.mode !== 'series' && !finder.loading && !finder.error && finder.sections.length">
-                        <span x-text="change.mode === 'background' ? 'Tap an image to preview it.' : 'Tap a poster to preview it.'">Tap a poster to preview it.</span>
+                        <span x-text="change.mode === 'background' ? '{{ tr('Tap an image to preview it.') }}' : '{{ tr('Tap a poster to preview it.') }}'">{{ tr('Tap a poster to preview it.') }}</span>
                     </p>
                     {# One section per service that supplied a candidate, in the order
                        the server sent them — which is fixed, so the tab has the same
@@ -373,8 +373,8 @@
                                                    Without it Tab finds only the link beside it. #}
                                                 <button type="button" class="find-item__open"
                                                         @click="openPreview(poster.url, 'find', null, '', poster.page, section.label, poster.creator, poster.set)"
-                                                        :aria-label="(change.mode === 'series' ? 'Review set ' : 'Preview poster ') + (index + 1) + ' from ' + section.label"
-                                                        :data-tooltip="change.mode === 'series' ? 'Review set' : 'Click to preview'">
+                                                        :aria-label="(change.mode === 'series' ? '{{ tr('Review set') }} ' : '{{ tr('Preview poster') }} ') + (index + 1) + ' {{ tr('from') }} ' + section.label"
+                                                        :data-tooltip="change.mode === 'series' ? '{{ tr('Review set') }}' : '{{ tr('Click to preview') }}'">
                                                     <img class="find-item__img" :src="full ? poster.url : poster.thumb" alt="" loading="lazy"
                                                          :class="loaded ? 'is-loaded' : ''"
                                                          @load="loaded = true"
@@ -419,11 +419,11 @@
                                                    :href="poster.page" target="_blank" rel="noopener"
                                                    @click.stop
                                                    :data-attribution-required="poster.attributionRequired ? 'true' : 'false'"
-                                                   :aria-label="'Open this poster\'s page on ' + section.label"
-                                                   :data-tooltip="'View on ' + section.label">↗</a>
+                                                   :aria-label="'{{ interface_language == 'fr' ? tr('Open poster page on') : 'Open this poster\\\'s page on' }} ' + section.label"
+                                                   :data-tooltip="'{{ tr('View on') }} ' + section.label">↗</a>
                                             </div>
                                             <button type="button" class="btn btn--small" x-show="poster.set && poster.set.type === 'show'"
-                                                    @click="openMatching(poster)" x-text="change.mode === 'series' && poster.creator ? poster.creator : 'Review set'"></button>
+                                                    @click="openMatching(poster)" x-text="change.mode === 'series' && poster.creator ? poster.creator : '{{ tr('Review set') }}'"></button>
                                         </figure>
                                     </template>
                                 </div>
@@ -452,7 +452,7 @@
        aria-disabled controls in the bar below were unreachable by keyboard: the
        manager had no way to know there was a dialog here to move focus into. #}
     <div class="viewer viewer--preview" x-show="preview.open" x-cloak
-         role="dialog" aria-modal="true" :aria-label="change.mode === 'background' ? (artKind === 'thumbnail' ? 'Preview thumbnail' : 'Preview background') : 'Preview poster'" tabindex="-1"
+         role="dialog" aria-modal="true" :aria-label="change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Preview thumbnail') }}' : '{{ tr('Preview background') }}') : '{{ tr('Preview poster') }}'" tabindex="-1"
          @click.self="closePreview()"
          @keydown.escape.window="if (!matching.open) closePreview()" style="display:none">
         {# The stage now covers the space beside the image, so it has to close the
@@ -495,19 +495,19 @@
                both, which would leave less room for the poster. #}
             <div class="viewer__source" x-show="preview.creator || preview.page" x-cloak>
                 <span class="viewer__creator" x-show="preview.creator"
-                      x-text="'Poster by ' + preview.creator"></span>
+                      x-text="'{{ tr('Poster by') }} ' + preview.creator"></span>
                 <a class="viewer__credit" x-show="preview.page" x-cloak
                    :href="preview.page" target="_blank" rel="noopener"
-                   x-text="preview.service ? 'View on ' + preview.service : 'View source page'"></a>
+                   x-text="preview.service ? '{{ tr('View on') }} ' + preview.service : '{{ tr('View source page') }}'"></a>
             </div>
             <div class="viewer__actions" x-show="!preview.confirming" :class="preview.set ? 'viewer__actions--three' : ''">
                 <button type="button" class="btn btn--accent" @click="change.mode === 'series' ? addToSeries() : preview.confirming = true"
-                        x-text="change.mode === 'series' ? 'Add to set' : change.mode === 'background' ? (artKind === 'thumbnail' ? 'Use this thumbnail' : 'Use this background') : 'Use this poster'">Use this poster</button>
+                        x-text="change.mode === 'series' ? '{{ tr('Add to set') }}' : change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Use this thumbnail') }}' : '{{ tr('Use this background') }}') : '{{ tr('Use this poster') }}'">{{ tr('Use this poster') }}</button>
                 {# Offered whenever the poster arrived with a set, and for no other
                    reason. The server leaves out a set not worth opening; which
                    service sent it is not known here and is not the question. #}
-                <button type="button" class="btn" x-show="preview.set" @click="openMatching()">View matching set</button>
-                <button type="button" class="btn" @click="closePreview()">Close</button>
+                <button type="button" class="btn" x-show="preview.set" @click="openMatching()">{{ tr('View matching set') }}</button>
+                <button type="button" class="btn" @click="closePreview()">{{ tr('Close') }}</button>
             </div>
             {# The question stays short deliberately. Naming the poster here pushed
                it onto a second line, and the bar is bottom-anchored — so the stage
@@ -526,13 +526,13 @@
                with nothing behind it, so it tests the flag here — without that it would
                dismiss the confirm bar out from under a change already in flight. #}
             <div class="viewer__actions" x-show="preview.confirming" x-cloak>
-                <template x-if="change.mode !== 'background'"><span class="viewer__ask">Change the poster to this one?</span></template>
-                <span class="viewer__ask" x-show="change.mode === 'background'" x-text="artKind === 'thumbnail' ? 'Change this episode thumbnail in Plex?' : 'Change this background in Plex?'"></span>
+                <template x-if="change.mode !== 'background'"><span class="viewer__ask">{{ tr('Change the poster to this one?') }}</span></template>
+                <span class="viewer__ask" x-show="change.mode === 'background'" x-text="artKind === 'thumbnail' ? '{{ tr('Change this episode thumbnail in Plex?') }}' : '{{ tr('Change this background in Plex?') }}'"></span>
                 <button type="button" class="btn btn--accent" @click="applyPreview()"
                         :aria-disabled="preview.applying ? 'true' : 'false'"
-                        x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? 'Change thumbnail' : 'Change background') : 'Change poster'">Change poster</button>
+                        x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Change thumbnail') }}' : '{{ tr('Change background') }}') : '{{ tr('Change poster') }}'">{{ tr('Change poster') }}</button>
                 <button type="button" class="btn" @click="if (!preview.applying) preview.confirming = false"
-                        :aria-disabled="preview.applying ? 'true' : 'false'">Cancel</button>
+                        :aria-disabled="preview.applying ? 'true' : 'false'">{{ tr('Cancel') }}</button>
             </div>
         </div>
         {# Progress while the change runs. Shown immediately rather than after a
@@ -545,8 +545,8 @@
         <div class="overlay" x-show="preview.applying" x-cloak style="display:none">
             <div class="overlay__box">
                 <div class="spinner"></div>
-                <p><strong x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? 'Changing thumbnail…' : 'Changing background…') : 'Changing poster…'">Changing poster&hellip;</strong></p>
-                <p class="stats" x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? 'Sending the thumbnail to Plex.' : 'Sending the background to Plex. Please keep this page open.') : 'Fetching the poster and sending it to Plex. Please keep this page open.'"></p>
+                <p><strong x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Changing thumbnail…') }}' : '{{ tr('Changing background…') }}') : '{{ tr('Changing poster…') }}'">{{ tr('Changing poster…') }}</strong></p>
+                <p class="stats" x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Sending the thumbnail to Plex.') }}' : '{{ tr('Sending the background to Plex. Please keep this page open.') }}') : '{{ tr('Fetching the poster and sending it to Plex. Please keep this page open.') }}'"></p>
             </div>
         </div>
     </div>
@@ -566,12 +566,12 @@
     <div class="modal modal--over-preview" x-show="matching.open" x-cloak {{ tx.dialog() }}
          @keydown.escape.window="if (matching.open && !looking.open) closeMatching()" style="display:none">
         <div class="modal__backdrop" @click="closeMatching()"></div>
-        <div class="modal__panel modal__panel--wide matching" role="dialog" aria-modal="true" aria-label="Matching set" tabindex="-1">
+        <div class="modal__panel modal__panel--wide matching" role="dialog" aria-modal="true" aria-label="{{ tr('Matching set') }}" tabindex="-1">
             <div class="sheet__grip"><span class="sheet__handle"></span></div>
             <div class="modal__head">
-                <h2>Matching set</h2>
+                <h2>{{ tr('Matching set') }}</h2>
                 <button type="button" class="modal__close" @click="closeMatching()"
-                        :aria-disabled="matching.running ? 'true' : 'false'" aria-label="Close">&times;</button>
+                        :aria-disabled="matching.running ? 'true' : 'false'" aria-label="{{ tr('Close') }}">&times;</button>
             </div>
             {# Who made these posters. This is the second place a poster can be applied
                from, so it owes the name exactly as the preview does: visible text, in
@@ -579,29 +579,29 @@
                it cannot be scrolled away from the button that applies them. #}
             <div class="matching__source" x-show="matching.creator || matching.page" x-cloak>
                 <span class="matching__creator" x-show="matching.creator"
-                      x-text="'Posters by ' + matching.creator"></span>
+                      x-text="'{{ tr('Posters by') }} ' + matching.creator"></span>
                 <a class="matching__credit" x-show="matching.page"
                    :href="matching.page" target="_blank" rel="noopener"
-                   x-text="preview.service ? 'View on ' + preview.service : 'View source page'"></a>
+                   x-text="preview.service ? '{{ tr('View on') }} ' + preview.service : '{{ tr('View source page') }}'"></a>
             </div>
             <div class="modal__body">
                 <div class="matching__loading" x-show="matching.loading">
                     <div class="spinner"></div>
-                    <p class="stats">Loading the matching set…</p>
+                    <p class="stats">{{ tr('Loading the matching set…') }}</p>
                 </div>
                 <p class="alert" x-show="matching.error" x-text="matching.error"></p>
                 <p class="alert" x-show="matching.notice" x-text="matching.notice"></p>
                 {# Plain text, not an alert: nothing has gone wrong. #}
                 <p class="stats" x-show="matching.note" x-text="matching.note"></p>
                 <p class="stats" x-show="matching.rows.length && !matching.running && !matching.done">
-                    Untick any poster you want to keep as it is.
+                    {{ tr('Untick any poster you want to keep as it is.') }}
                 </p>
                 {% if server.dual %}
                     {% set destination = badges[1 - active_index].alongside(badges[active_index]) %}
                     <label class="matching__item" x-show="matching.series && matching.rows.length && !matching.running && !matching.done">
                         <input type="checkbox" class="matching__check" value="{{ destination }}"
                                :checked="!!matching.destination" @change="matching.destination = $el.checked ? $el.value : ''">
-                        Also apply selected posters to unique matches on {{ destination }}
+                        {{ tr('Also apply selected posters to unique matches on') }} {{ destination }}
                     </label>
                 {% endif %}
                 <ul class="matching__rows" x-show="matching.rows.length">
@@ -619,16 +619,16 @@
                                        :aria-disabled="matching.running || matching.done ? 'true' : 'false'">
                                 </label>
                                 <button type="button" class="matching__poster" @click="lookAt(row, false)"
-                                        :aria-label="'View current poster full screen, ' + row.title">
-                                    <img :src="row.current" alt="Current poster" loading="lazy">
+                                        :aria-label="'{{ tr('View current poster full screen,') }} ' + row.title">
+                                    <img :src="row.current" alt="{{ tr('Current poster') }}" loading="lazy">
                                 </button>
                                 <span class="matching__arrow" aria-hidden="true">→</span>
                                 {# One more try with the full-size image, as in the results
                                    grid: some thumbnails are AVIF, which older browsers
                                    cannot open. #}
                                 <button type="button" class="matching__poster" @click="lookAt(row, true)"
-                                        :aria-label="'View new poster full screen, ' + row.title">
-                                    <img :src="full ? row.url : row.thumb" alt="New poster" loading="lazy"
+                                        :aria-label="'{{ tr('View new poster full screen,') }} ' + row.title">
+                                    <img :src="full ? row.url : row.thumb" alt="{{ tr('New poster') }}" loading="lazy"
                                          @error="full = true">
                                 </button>
                                 <label class="matching__text" :for="'matching-' + index">
@@ -643,13 +643,13 @@
                                poster is shown, and this is such a place. The link at the
                                top is only offered; this one is owed. #}
                             <a class="matching__credit" x-show="row.attributionRequired"
-                               :href="row.page" target="_blank" rel="noopener">View source page</a>
+                               :href="row.page" target="_blank" rel="noopener">{{ tr('View source page') }}</a>
                         </li>
                     </template>
                 </ul>
                 <template x-if="matching.notCovered.length">
                     <div class="matching__missing">
-                        <h3>Not in this set</h3>
+                        <h3>{{ tr('Not in this set') }}</h3>
                         <ul>
                             <template x-for="(title, index) in matching.notCovered" :key="index">
                                 <li x-text="title"></li>
@@ -690,7 +690,7 @@
        holding the poster the user came from. After the review in the page for the
        same reason the review is after the preview: see its note on Escape. #}
     <div class="viewer viewer--preview viewer--over-review" x-show="looking.open" x-cloak
-         role="dialog" aria-modal="true" aria-label="Full-screen poster" tabindex="-1"
+         role="dialog" aria-modal="true" aria-label="{{ tr('Full-screen poster') }}" tabindex="-1"
          @click.self="closeLook()"
          @keydown.escape.window="closeLook()" style="display:none">
         <div class="viewer__stage" @click.self="closeLook()">
@@ -702,13 +702,13 @@
             <span class="viewer__ask" x-text="looking.caption"></span>
             {# The review that names the creator is covered while this is open. #}
             <div class="viewer__source" x-show="looking.creator || looking.page">
-                <span class="viewer__creator" x-show="looking.creator" x-text="'Poster by ' + looking.creator"></span>
+                <span class="viewer__creator" x-show="looking.creator" x-text="'{{ tr('Poster by') }} ' + looking.creator"></span>
                 <a class="viewer__credit" x-show="looking.page"
                    :href="looking.page" target="_blank" rel="noopener"
-                   x-text="preview.service ? 'View on ' + preview.service : 'View source page'"></a>
+                   x-text="preview.service ? '{{ tr('View on') }} ' + preview.service : '{{ tr('View source page') }}'"></a>
             </div>
             <div class="viewer__actions">
-                <button type="button" class="btn" @click="closeLook()">Close</button>
+                <button type="button" class="btn" @click="closeLook()">{{ tr('Close') }}</button>
             </div>
         </div>
     </div>
@@ -718,9 +718,9 @@
     <div class="sheet" x-show="sortOpen" x-cloak {{ tx.tray() }}
          @keydown.escape.window="sortOpen = false" style="display:none">
         <div class="sheet__backdrop" @click="sortOpen = false"></div>
-        <div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Sort order" tabindex="-1">
+        <div class="sheet__panel" role="dialog" aria-modal="true" aria-label="{{ tr('Sort order') }}" tabindex="-1">
             <div class="sheet__grip"><span class="sheet__handle"></span></div>
-            <div class="sheet__head"><span class="sheet__title">Sort</span></div>
+            <div class="sheet__head"><span class="sheet__title">{{ tr('Sort') }}</span></div>
             <div class="sheet__body menu__body">
                 {{ sort_control.control(sort_state, base, sort_q) }}
             </div>
@@ -732,11 +732,11 @@
     <div class="sheet" x-show="importOpen" x-cloak {{ tx.tray() }}
          @keydown.escape.window="closeImport()" style="display:none">
         <div class="sheet__backdrop" @click="closeImport()"></div>
-        <div class="sheet__panel sheet__panel--tall" role="dialog" aria-modal="true" aria-label="Import from Plex" tabindex="-1">
+        <div class="sheet__panel sheet__panel--tall" role="dialog" aria-modal="true" aria-label="{{ tr('Import from Plex') }}" tabindex="-1">
             <div class="sheet__grip"><span class="sheet__handle"></span></div>
-            <div class="sheet__head"><span class="sheet__title">Import from Plex</span></div>
+            <div class="sheet__head"><span class="sheet__title">{{ tr('Import from Plex') }}</span></div>
             <div class="sheet__body">
-                <p class="stats" x-show="importLoading">Loading…</p>
+                <p class="stats" x-show="importLoading">{{ tr('Loading…') }}</p>
                 <div x-ref="importBody" data-nested-scope></div>
             </div>
         </div>
@@ -748,11 +748,11 @@
     <div class="sheet" x-show="orphansOpen" x-cloak {{ tx.tray() }}
          @keydown.escape.window="closeOrphans()" style="display:none">
         <div class="sheet__backdrop" @click="closeOrphans()"></div>
-        <div class="sheet__panel sheet__panel--tall" role="dialog" aria-modal="true" aria-label="Orphaned posters" tabindex="-1">
+        <div class="sheet__panel sheet__panel--tall" role="dialog" aria-modal="true" aria-label="{{ tr('Orphaned posters') }}" tabindex="-1">
             <div class="sheet__grip"><span class="sheet__handle"></span></div>
-            <div class="sheet__head"><span class="sheet__title">Orphaned posters</span></div>
+            <div class="sheet__head"><span class="sheet__title">{{ tr('Orphaned posters') }}</span></div>
             <div class="sheet__body" x-ref="orphansBody" data-nested-scope>
-                <p class="stats" x-show="orphansLoading">Loading…</p>
+                <p class="stats" x-show="orphansLoading">{{ tr('Loading…') }}</p>
             </div>
         </div>
     </div>
@@ -769,18 +769,18 @@
     <div class="sheet" x-show="settingsOpen" x-cloak {{ tx.tray() }}
          @keydown.escape.window="closeSettings()" style="display:none">
         <div class="sheet__backdrop" @click="closeSettings()"></div>
-        <div class="sheet__panel sheet__panel--tall" role="dialog" aria-modal="true" aria-label="Settings" tabindex="-1">
+        <div class="sheet__panel sheet__panel--tall" role="dialog" aria-modal="true" aria-label="{{ tr('Settings') }}" tabindex="-1">
             <div class="sheet__grip"><span class="sheet__handle"></span></div>
-            <div class="sheet__head"><span class="sheet__title">Settings</span></div>
+            <div class="sheet__head"><span class="sheet__title">{{ tr('Settings') }}</span></div>
             <div class="sheet__body" x-ref="settingsBody" data-nested-scope>
-                <p class="stats" x-show="settingsLoading">Loading…</p>
+                <p class="stats" x-show="settingsLoading">{{ tr('Loading…') }}</p>
             </div>
             {# Pinned over the tray rather than the screen, by the shared z-index: 5
                demotion every tray's progress overlay takes. #}
             <div class="overlay" x-show="settingsSaving" x-cloak style="display:none">
                 <div class="overlay__box">
                     <div class="spinner"></div>
-                    <p><strong>Saving settings&hellip;</strong></p>
+                    <p><strong>{{ tr('Saving settings…') }}</strong></p>
                 </div>
             </div>
         </div>
@@ -801,11 +801,11 @@
     <div class="sheet" x-show="connectOpen" x-cloak {{ tx.tray() }}
          @keydown.escape.window="closeConnect()" style="display:none">
         <div class="sheet__backdrop" @click="closeConnect()"></div>
-        <div class="sheet__panel sheet__panel--tall" role="dialog" aria-modal="true" aria-label="Plex Connection" tabindex="-1">
+        <div class="sheet__panel sheet__panel--tall" role="dialog" aria-modal="true" aria-label="{{ tr('Plex Connection') }}" tabindex="-1">
             <div class="sheet__grip"><span class="sheet__handle"></span></div>
-            <div class="sheet__head"><span class="sheet__title">Plex Connection</span></div>
+            <div class="sheet__head"><span class="sheet__title">{{ tr('Plex Connection') }}</span></div>
             <div class="sheet__body" x-ref="connectBody" data-nested-scope>
-                <p class="stats" x-show="connectLoading">Loading…</p>
+                <p class="stats" x-show="connectLoading">{{ tr('Loading…') }}</p>
             </div>
         </div>
     </div>
@@ -815,13 +815,13 @@
              @keydown.escape.stop="answerCopy(false)" style="display:none">
             <div class="modal__backdrop" @click="answerCopy(false)"></div>
             <div class="modal__panel" role="dialog" aria-modal="true" tabindex="-1"
-                 aria-label="Apply to both servers?" aria-describedby="copy-details">
+                 aria-label="{{ tr('Apply to both servers?') }}" aria-describedby="copy-details">
                 <div class="modal__head">
-                    <h2>Apply to both servers?</h2>
-                    <button type="button" class="modal__close" aria-label="Close" @click="answerCopy(false)">&times;</button>
+                    <h2>{{ tr('Apply to both servers?') }}</h2>
+                    <button type="button" class="modal__close" aria-label="{{ tr('Close') }}" @click="answerCopy(false)">&times;</button>
                 </div>
                 <div id="copy-details" class="copy-details">
-                    <img class="copy-poster" :src="copy.offer.poster || null" alt="">
+                    <img class="copy-poster" :class="copy.offer.background ? 'is-background' : ''" :src="copy.offer.poster || null" alt="">
                     <div class="copy-info">
                         <strong x-text="copy.offer.title"></strong>
                         <span class="copy-library" x-text="copy.offer.library"></span>
@@ -830,12 +830,14 @@
                             <span aria-hidden="true">{{ icons.icon('import', 18) }}</span>
                             <strong x-text="copy.offer.destination"></strong>
                         </div>
-                        <p>This will replace the poster on <strong x-text="copy.offer.destination"></strong> in Marquee and Plex.</p>
+                        <p x-show="copy.offer.background">{{ tr('Replace the background on both Plex servers?') }}</p>
+                        <p x-show="!copy.offer.background">{{ tr('This will replace the poster on') }} <strong x-text="copy.offer.destination"></strong> {{ tr('in Marquee and Plex.') }}</p>
                     </div>
                 </div>
                 <div class="modal__actions">
-                    <button type="button" class="btn btn--accent" @click="answerCopy(true)">Apply poster</button>
-                    <button type="button" class="btn" @click="answerCopy(false)">Cancel</button>
+                    <button type="button" class="btn btn--accent" @click="answerCopy(true)" x-text="copy.offer.background ? '{{ tr('Both servers') }}' : '{{ tr('Apply poster') }}'">{{ tr('Apply poster') }}</button>
+                    <button type="button" class="btn" x-show="copy.offer.background" @click="answerCopy('local')">{{ tr('This server only') }}</button>
+                    <button type="button" class="btn" @click="answerCopy(false)">{{ tr('Cancel') }}</button>
                 </div>
             </div>
         </div>

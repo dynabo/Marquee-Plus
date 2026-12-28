@@ -85,6 +85,7 @@ the variable is absent, empty, or unset at seeding time.
 
 | Variable | Description | Default |
 | --- | --- | --- |
+| `UI_LANGUAGE` | Interface language, English (`en`) or French (`fr`). Change it in Settings below Site title. | `en` |
 | `SITE_TITLE` | Site name in the header and browser tab. Does not rename the installed app, which is always "Marquee". Sixty characters or fewer. | `Marquee` |
 | `IMAGES_PER_PAGE` | Posters per gallery page. The screen offers 1–200. | `24` |
 | `DEFAULT_SORT` | Install default gallery sort. One of `alphabetical`, `alphabetical_desc`, `date_added`, `date_added_asc`, `release`, `release_asc`. Users can still switch field and direction in the gallery. | `alphabetical` |

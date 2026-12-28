@@ -40,7 +40,7 @@ final class CsrfMiddleware implements MiddlewareInterface
      */
     private const SAFE = ['GET', 'HEAD', 'OPTIONS'];
 
-    public function __construct(private readonly CsrfGuard $guard)
+    public function __construct(private readonly CsrfGuard $guard, private readonly ?\App\Support\Translator $translator = null)
     {
     }
 
@@ -79,18 +79,17 @@ final class CsrfMiddleware implements MiddlewareInterface
             $response = (new Response())
                 ->withStatus(403)
                 ->withHeader('Content-Type', 'application/json');
+            $message = 'This page expired before you signed in. Reload the page and try again.';
             $response->getBody()->write(json_encode(
-                ['error' => 'This page expired before you signed in. Reload the page and try again.'],
+                ['error' => $this->translator?->text($message) ?? $message],
                 JSON_THROW_ON_ERROR,
             ));
 
             return $response;
         }
 
-        throw new HttpForbiddenException(
-            $request,
-            'This request could not be verified as coming from Marquee. Reload the page and try again.',
-        );
+        $message = 'This request could not be verified as coming from Marquee. Reload the page and try again.';
+        throw new HttpForbiddenException($request, $this->translator?->text($message) ?? $message);
     }
 
     /**

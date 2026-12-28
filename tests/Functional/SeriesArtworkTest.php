@@ -180,7 +180,7 @@ final class SeriesArtworkTest extends AppTestCase
         $http->expects(self::once())->method('request')->willReturn(new Response(200, [], $image));
         $thumbs->expects($art === 'thumbnail' ? self::once() : self::never())->method('uploadPoster')->with('34', $image);
         $thumbs->expects($art === 'thumbnail' ? self::once() : self::never())->method('lockPoster')->with('34');
-        $backgrounds->expects($art === 'background' ? self::once() : self::never())->method('uploadBackground')->with('34', $image);
+        $backgrounds->expects($art === 'background' ? self::once() : self::never())->method('applyEpisodeBackground')->with('34', $image)->willReturn(true);
         $backgrounds->expects($art === 'background' ? self::once() : self::never())->method('lockBackground')->with('34');
         $app = $this->makeSignedInApp($this->env(), [
             ClientInterface::class => static fn (): ClientInterface => $http,

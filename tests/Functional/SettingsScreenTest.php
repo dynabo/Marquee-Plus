@@ -625,4 +625,23 @@ final class SettingsScreenTest extends AppTestCase
         self::assertTrue($config->lockImported);
         self::assertSame(ImportLock::LockDownloaded, $config->importLock());
     }
+
+    public function testLanguageIsSavedBelowSiteTitleAndDoesNotTranslateNames(): void
+    {
+        $app = $this->screen();
+        $bad = $this->postForm($app, '/settings', $this->form(['language' => 'unknown']));
+        self::assertStringContainsString('Choose a language.', (string) $bad->getBody());
+        $this->postForm($app, '/settings', $this->form(['language' => 'fr', 'site_title' => 'Settings']));
+        self::assertSame('fr', $this->stored()->string(SettingKey::Language));
+        $app = $this->nextRequest();
+        $html = (string) $this->get($app, '/settings')->getBody();
+        self::assertStringContainsString('<html lang="fr"', $html);
+        self::assertMatchesRegularExpression('/Titre du site.*?value="Settings".*?Langue.*?value="fr" selected.*?Affiches par page/s', $html);
+        self::assertStringContainsString('Enregistrer les paramètres', $html);
+        self::assertStringContainsString('Titre, de A à Z', $html);
+        $invalid = $this->postForm($app, '/settings', $this->form(['language' => 'fr', 'auto_import_hour' => '30']));
+        self::assertStringContainsString('Choisissez une heure entre 00 et 23.', (string) $invalid->getBody());
+        $this->postForm($app, '/settings', $this->form(['language' => 'en']));
+        self::assertSame('en', $this->stored()->string(SettingKey::Language));
+    }
 }

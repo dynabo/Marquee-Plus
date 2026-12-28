@@ -7,6 +7,8 @@
 (function () {
     'use strict';
 
+    var translate = window.marqueeText;
+
     var serverPath = document.documentElement.dataset.serverPath || '';
 
     // Links drawn by Twig already include the active server. Script-built
@@ -33,7 +35,7 @@
                 credentials: 'same-origin',
                 body: body,
             }).then(function (response) {
-                if (!response.ok) { throw new Error('Copy failed'); }
+                if (!response.ok) { throw new Error(translate('Copy failed')); }
                 return response.json();
             });
         }
@@ -45,7 +47,7 @@
             if (approvedDestination) {
                 return offer.destination === approvedDestination
                     ? request(offer.confirmation)
-                    : { message: 'Destination changed. Copy skipped.' };
+                    : { message: translate('Destination changed. Copy skipped.') };
             }
             return new Promise(function (resolve) {
                 dispatch('gallery:copy', { offer: offer, resolve: resolve });
@@ -53,11 +55,11 @@
                 return accepted ? request(offer.confirmation) : null;
             });
         }).then(function (result) {
-            if (approvedDestination) { return result && result.message || 'Copy skipped.'; }
+            if (approvedDestination) { return result && result.message || translate('Copy skipped.'); }
             if (result && result.message) { dispatch('gallery:toast', { text: result.message }); }
         }).catch(function () {
-            if (approvedDestination) { return 'Could not confirm the copy on the other server.'; }
-            dispatch('gallery:toast', { text: 'Could not confirm the update on the other server.' });
+            if (approvedDestination) { return translate('Could not confirm the copy on the other server.'); }
+            dispatch('gallery:toast', { text: translate('Could not confirm the update on the other server.') });
         });
     }
 
@@ -337,7 +339,7 @@
             // here and in askConfirm below, so a caller that says nothing —
             // orphansPage, which confirms only deletions — keeps the red
             // button it has always had without being touched.
-            confirm: { open: false, title: '', message: '', label: 'Confirm', tone: 'danger' },
+            confirm: { open: false, title: '', message: '', label: translate('Confirm'), tone: 'danger' },
             sheet: { open: false, title: '', actions: '' },
             toast: { show: false, text: '' },
             _toastTimer: null,
@@ -363,9 +365,9 @@
             askConfirm: function (detail) {
                 this.confirm = {
                     open: true,
-                    title: detail.title || 'Are you sure?',
+                    title: detail.title || translate('Are you sure?'),
                     message: detail.message || '',
-                    label: detail.label || 'Confirm',
+                    label: detail.label || translate('Confirm'),
                     tone: detail.tone || 'danger',
                 };
             },
@@ -975,7 +977,7 @@
                     var self = this;
                     this.reload()
                         .catch(function () {
-                            self.$refs.results.innerHTML = '<p class="alert" role="alert">Could not check for orphans. Please reload the page.</p>';
+                            self.$refs.results.innerHTML = translate('<p class="alert" role="alert">Could not check for orphans. Please reload the page.</p>');
                         })
                         .finally(function () { self.loading = false; });
                 },
@@ -1036,9 +1038,9 @@
                         if (form.hasAttribute('data-confirm')) {
                             self._pendingForm = form;
                             self.askConfirm({
-                                title: 'Delete orphan?',
+                                title: translate('Delete orphan?'),
                                 message: form.getAttribute('data-confirm'),
-                                label: 'Delete',
+                                label: translate('Delete'),
                             });
                             return;
                         }
@@ -1084,13 +1086,13 @@
                             var doc = new DOMParser().parseFromString(html, 'text/html');
                             if (doc.querySelector('.alert--success')) {
                                 self.removeOrphanCard(category, filename);
-                                self.notify('Orphan deleted');
+                                self.notify(translate('Orphan deleted'));
                             } else {
                                 var alert = doc.querySelector('.alert');
-                                self.notify(alert ? alert.textContent.trim() : 'That orphan could not be deleted.');
+                                self.notify(alert ? alert.textContent.trim() : translate('That orphan could not be deleted.'));
                             }
                         })
-                        .catch(function () { self.notify('That orphan could not be deleted.'); })
+                        .catch(function () { self.notify(translate('That orphan could not be deleted.')); })
                         .finally(function () { self.deleting = false; });
                 },
 
@@ -1110,16 +1112,16 @@
                             var doc = new DOMParser().parseFromString(html, 'text/html');
                             if (doc.querySelector('.alert--success')) {
                                 self.$refs.results.innerHTML =
-                                    '<div class="panel"><p>No orphaned posters found.</p>' +
-                                    '<button type="button" class="btn" data-action="recheck">Re-check for orphans</button></div>';
+                                    translate('<div class="panel"><p>No orphaned posters found.</p>') +
+                                    translate('<button type="button" class="btn" data-action="recheck">Re-check for orphans</button></div>');
                                 self.count = 0;
-                                self.notify('Orphans deleted');
+                                self.notify(translate('Orphans deleted'));
                             } else {
                                 var alert = doc.querySelector('.alert');
-                                self.notify(alert ? alert.textContent.trim() : 'Could not delete the orphans.');
+                                self.notify(alert ? alert.textContent.trim() : translate('Could not delete the orphans.'));
                             }
                         })
-                        .catch(function () { self.notify('Could not delete the orphans.'); })
+                        .catch(function () { self.notify(translate('Could not delete the orphans.')); })
                         .finally(function () { self.deleting = false; });
                 },
 
@@ -1138,12 +1140,12 @@
                         bar.setAttribute('data-count', String(this.count));
                         var stats = bar.querySelector('.stats');
                         if (stats) {
-                            stats.textContent = this.count + ' orphaned poster' + (this.count === 1 ? '' : 's') + '.';
+                            stats.textContent = this.count + (this.count === 1 ? translate(' orphaned poster') : translate(' orphaned posters')) + '.';
                         }
                     }
                     if (this.count === 0) {
-                        target.innerHTML = '<div class="panel"><p>No orphaned posters found.</p>' +
-                            '<button type="button" class="btn" data-action="recheck">Re-check for orphans</button></div>';
+                        target.innerHTML = translate('<div class="panel"><p>No orphaned posters found.</p>') +
+                            translate('<button type="button" class="btn" data-action="recheck">Re-check for orphans</button></div>');
                     }
                 },
             });
@@ -1221,7 +1223,7 @@
                         .then(function (result) {
                             if (!result.ok || !result.data || !result.data.authUrl) {
                                 if (plexWindow) { plexWindow.close(); }
-                                throw new Error((result.data && result.data.error) || 'Could not start sign-in.');
+                                throw new Error((result.data && result.data.error) || translate('Could not start sign-in.'));
                             }
                             if (plexWindow) {
                                 plexWindow.location = result.data.authUrl;
@@ -1233,7 +1235,7 @@
                         })
                         .catch(function (e) {
                             self.busy = false;
-                            self.message = e.message || 'Could not start sign-in.';
+                            self.message = e.message || translate('Could not start sign-in.');
                         });
                 },
 
@@ -1241,7 +1243,7 @@
                     var self = this;
                     this._timer = window.setTimeout(function () {
                         if (Date.now() > deadline) {
-                            self._stop('Sign-in timed out. Try again.');
+                            self._stop(translate('Sign-in timed out. Try again.'));
                             return;
                         }
 
@@ -1267,7 +1269,7 @@
                         })
                             .then(function (res) { return res.json(); })
                             .then(function (data) {
-                                if (!data) { throw new Error('Sign-in failed.'); }
+                                if (!data) { throw new Error(translate('Sign-in failed.')); }
                                 if (data.status === 'completed') {
                                     // Plex leaves its own "you can close this"
                                     // page up; closing it ourselves finishes the
@@ -1283,7 +1285,7 @@
                                     return;
                                 }
                                 if (data.status === 'expired') {
-                                    self._stop('The Plex sign-in expired. Try again.');
+                                    self._stop(translate('The Plex sign-in expired. Try again.'));
                                     return;
                                 }
                                 if (data.status === 'not_owner') {
@@ -1291,8 +1293,8 @@
                                     // whoever is reading this is, by
                                     // definition, not them.
                                     self._stop(
-                                        'That Plex account does not own this server. '
-                                        + 'Sign in with the account that owns it.'
+                                        translate('That Plex account does not own this server. ')
+                                        + translate('Sign in with the account that owns it.')
                                     );
                                     return;
                                 }
@@ -1302,14 +1304,14 @@
                                     // this that is working, so this names the
                                     // address instead.
                                     self._stop(
-                                        'Marquee could not reach your Plex server. '
-                                        + 'Check ' + (serverPath ? 'PLEX_SERVER_URL_2' : 'PLEX_SERVER_URL_1') + ' and that the Plex '
-                                        + 'server is running.'
+                                        translate('Marquee could not reach your Plex server. ')
+                                        + translate('Check ') + (serverPath ? 'PLEX_SERVER_URL_2' : 'PLEX_SERVER_URL_1') + translate(' and that the Plex ')
+                                        + translate('server is running.')
                                     );
                                     return;
                                 }
                                 if (data.status === 'not_started') {
-                                    self._stop('Sign-in was not started.');
+                                    self._stop(translate('Sign-in was not started.'));
                                     return;
                                 }
                                 if (data.error) { throw new Error(data.error); }
@@ -1317,7 +1319,7 @@
                                 // approving in has gone. Nothing further can
                                 // happen, so say so instead of waiting it out.
                                 if (abandoned) {
-                                    self._stop('Sign-in was cancelled. Try again.');
+                                    self._stop(translate('Sign-in was cancelled. Try again.'));
                                     return;
                                 }
                                 // A sign-in that never completes is otherwise
@@ -1328,7 +1330,7 @@
                                 }
                                 self._watch(deadline);
                             })
-                            .catch(function (e) { self._stop(e.message || 'Sign-in failed.'); });
+                            .catch(function (e) { self._stop(e.message || translate('Sign-in failed.')); });
                     }, POLL_MS);
                 },
 
@@ -1494,7 +1496,7 @@
                         })
                         .catch(function () {
                             self.$refs.importBody.innerHTML =
-                                '<p class="alert" role="alert">Could not load import. Open the <a href="' + serverPath + '/plex">Import page</a> instead.</p>';
+                                translate('<p class="alert" role="alert">Could not load import. Open the <a href="') + serverPath + translate('/plex">Import page</a> instead.</p>');
                         })
                         .finally(function () { self.importLoading = false; });
                 },
@@ -1598,7 +1600,7 @@
                             // The tray stays open; the form goes back to step one
                             // so the next import starts from a clean choice.
                             self._rewindImportForm();
-                            self.notify(alert ? alert.textContent.trim() : 'Import complete.');
+                            self.notify(alert ? alert.textContent.trim() : translate('Import complete.'));
                             dispatch('gallery:refresh', {});
                         })
                         // A failure leaves the tray standing *and* leaves the
@@ -1611,7 +1613,7 @@
                         .catch(function () {
                             var data = self._importData();
                             if (data) { data.importing = false; }
-                            self.notify('Import failed. Please try again.');
+                            self.notify(translate('Import failed. Please try again.'));
                         });
                 },
 
@@ -1641,7 +1643,7 @@
                         .then(function () { self.orphansLoaded = true; })
                         .catch(function () {
                             self.$refs.orphansBody.innerHTML =
-                                '<p class="alert" role="alert">Could not load orphans. Open the <a href="' + serverPath + '/orphans">Orphans page</a> instead.</p>';
+                                translate('<p class="alert" role="alert">Could not load orphans. Open the <a href="') + serverPath + translate('/orphans">Orphans page</a> instead.</p>');
                         })
                         .finally(function () { self.orphansLoading = false; });
                 },
@@ -1662,7 +1664,7 @@
                     page.loading = true;
                     page.reload()
                         .catch(function () {
-                            page.$refs.results.innerHTML = '<p class="alert" role="alert">Could not check for orphans. Please reload the page.</p>';
+                            page.$refs.results.innerHTML = translate('<p class="alert" role="alert">Could not check for orphans. Please reload the page.</p>');
                         })
                         .finally(function () { page.loading = false; });
                     return true;
@@ -1702,7 +1704,7 @@
                         .then(function (target) { self._bindSettingsForm(target); })
                         .catch(function () {
                             self.$refs.settingsBody.innerHTML =
-                                '<p class="alert" role="alert">Could not load settings. Open the <a href="' + serverPath + '/settings">Settings page</a> instead.</p>';
+                                translate('<p class="alert" role="alert">Could not load settings. Open the <a href="') + serverPath + translate('/settings">Settings page</a> instead.</p>');
                         })
                         .finally(function () { self.settingsLoading = false; });
                 },
@@ -1743,7 +1745,7 @@
                     this._loadTray('/connect', 'connectBody')
                         .catch(function () {
                             self.$refs.connectBody.innerHTML =
-                                '<p class="alert" role="alert">Could not load the Plex connection. Open the <a href="' + serverPath + '/connect">connection page</a> instead.</p>';
+                                translate('<p class="alert" role="alert">Could not load the Plex connection. Open the <a href="') + serverPath + translate('/connect">connection page</a> instead.</p>');
                         })
                         .finally(function () { self.connectLoading = false; });
                 },
@@ -1821,7 +1823,7 @@
                         })
                         .catch(function () {
                             self.settingsSaving = false;
-                            self.notify('Could not save settings.');
+                            self.notify(translate('Could not save settings.'));
                         });
                 },
 
@@ -1866,10 +1868,10 @@
                     this.change.tab = mode === 'series' ? 'find' : 'upload';
                     this.refreshTarget();
                     var series = mode === 'series';
-                    if (!series && !(mode === 'background' && this.change.category === 'tv-seasons')) { return; }
+                    if (!series && !(mode === 'background' && ['tv-seasons', 'tv-shows'].includes(this.change.category))) { return; }
                     var self = this;
                     var asked = this._targetsAsked;
-                    this.artNotice = series ? 'Loading series…' : 'Loading episodes…';
+                    this.artNotice = series ? translate('Loading series…') : translate('Loading episodes…');
                     fetch('/library/' + this.change.category + (series ? '/series-items' : '/episodes') +
                         '?filename=' + encodeURIComponent(this.change.filename), { headers: { Accept: 'application/json' } })
                         .then(function (r) { return r.json(); })
@@ -1877,11 +1879,11 @@
                             if (asked !== self._targetsAsked) { return; }
                             self.seriesRows = data.rows || [];
                             self.episodes = data.episodes || [];
-                            self.artNotice = data.error || (series ? (self.seriesRows.length ? '' : 'Import this series first.')
-                                : (self.episodes.length ? '' : 'No episodes found in Plex.'));
+                            self.artNotice = data.error || (series ? (self.seriesRows.length ? '' : translate('Import this series first.'))
+                                : (self.episodes.length ? '' : translate('No episodes found in Plex.')));
                             if (series && self.change.tab === 'plex') { self.loadPlexPosters(); }
                         }).catch(function () {
-                            if (asked === self._targetsAsked) { self.artNotice = 'Could not load artwork targets.'; }
+                            if (asked === self._targetsAsked) { self.artNotice = translate('Could not load artwork targets.'); }
                         });
                 },
                 refreshTarget: function () {
@@ -1903,7 +1905,7 @@
                 },
                 addToSeries: function () {
                     var row = this.seriesRows[this.seriesIndex];
-                    if (!row) { this.notify('Select a series poster first.'); return; }
+                    if (!row) { this.notify(translate('Select a series poster first.')); return; }
                     if (row.file) { releaseImage(row.url); }
                     row.file = this.preview.file;
                     row.token = this.preview.token;
@@ -1981,7 +1983,7 @@
                     this.plexPosters = { loading: true, error: '', uploaded: [], available: [] };
                     fetch('/library/' + target.category + '/plex-posters?filename=' + encodeURIComponent(target.filename) + this.artQuery(),
                         { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
-                        .then(function (r) { return r.ok ? r.json() : { uploaded: [], available: [], error: 'Could not reach Plex.' }; })
+                        .then(function (r) { return r.ok ? r.json() : { uploaded: [], available: [], error: translate('Could not reach Plex.') }; })
                         .then(function (d) {
                             if (asked !== self._plexAsked) { return; }
                             self.plexPosters = {
@@ -1993,7 +1995,7 @@
                         })
                         .catch(function () {
                             if (asked !== self._plexAsked) { return; }
-                            self.plexPosters = { loading: false, error: 'Could not reach Plex.', uploaded: [], available: [] };
+                            self.plexPosters = { loading: false, error: translate('Could not reach Plex.'), uploaded: [], available: [] };
                         });
                 },
                 // A Plex candidate previews at full resolution through the same
@@ -2026,7 +2028,7 @@
                     this.finder = { loading: true, error: '', notice: '', sections: [] };
                     fetch('/library/' + this.change.category + '/find-posters?filename=' + encodeURIComponent(this.change.filename) + (series ? '&series=1' : this.artQuery()),
                         { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
-                        .then(function (r) { return r.ok ? r.json() : { sections: [], error: 'Search failed.' }; })
+                        .then(function (r) { return r.ok ? r.json() : { sections: [], error: translate('Search failed.') }; })
                         .then(function (d) {
                             if (asked !== self._finderAsked) { return; }
                             var message = d.error || '';
@@ -2050,7 +2052,7 @@
                         })
                         .catch(function () {
                             if (asked === self._finderAsked) {
-                                self.finder = { loading: false, error: 'Search failed.', notice: '', sections: [] };
+                                self.finder = { loading: false, error: translate('Search failed.'), notice: '', sections: [] };
                             }
                         });
                 },
@@ -2162,6 +2164,36 @@
                 // once it has painted — hence the guard below, which does not
                 // depend on paint timing. Both are kept: the disabled button
                 // and the overlay communicate, the guard enforces.
+                backgroundConsent: function (category, filename) {
+                    if (this.artKind !== 'background' || !document.documentElement.hasAttribute('data-server-path')) {
+                        return Promise.resolve({ local: true });
+                    }
+                    var self = this;
+                    var check = new FormData();
+                    check.append('filename', filename);
+                    check.append('offer', '1');
+                    if (this.episode) { check.append('episode', this.episode); }
+                    return fetch('/library/' + category + '/change/background', {
+                        method: 'POST', headers: withCsrf({ Accept: 'application/json' }), body: check,
+                    }).then(function (r) {
+                        if (!r.ok) { throw new Error('Offer failed'); }
+                        return r.json();
+                    }).then(function (offer) {
+                        if (offer.status !== 'offer') {
+                            return { local: true, notice: offer.message || translate('The second server is unavailable.') };
+                        }
+                        offer.background = true;
+                        offer.poster = self.preview.src;
+                        return new Promise(function (resolve) {
+                            self.askCopy({ offer: offer, resolve: resolve });
+                        }).then(function (choice) {
+                            if (choice === 'local') { return { local: true }; }
+                            return choice ? { confirmation: offer.confirmation } : null;
+                        });
+                    }).catch(function () {
+                        return { local: true, notice: translate('The second server is unavailable.') };
+                    });
+                },
                 applyPreview: function () {
                     var self = this;
                     var upload = this.preview.source === 'upload';
@@ -2188,21 +2220,27 @@
                     if (this.change.mode === 'background') {
                         body.append('art', this.artKind);
                         if (this.episode) { body.append('episode', this.episode); }
-                        fetch('/library/' + category + '/change/background', {
-                            method: 'POST',
-                            body: body,
-                            headers: withCsrf({ Accept: 'application/json' }),
-                            credentials: 'same-origin',
-                        }).then(function (r) {
-                            if (!r.ok) { throw new Error('Background failed'); }
-                            return r.json();
-                        }).then(function (result) {
-                            self.closePreview();
-                            self.change.open = result.status === 'failed';
-                            self.notify(result.message);
+                        this.backgroundConsent(category, filename).then(function (consent) {
+                            if (!consent) { self.preview.confirming = false; return; }
+                            if (consent.confirmation) { body.append('confirmation', consent.confirmation); }
+                            return fetch('/library/' + category + '/change/background', {
+                                method: 'POST',
+                                body: body,
+                                headers: withCsrf({ Accept: 'application/json' }),
+                                credentials: 'same-origin',
+                            }).then(function (r) {
+                                if (!r.ok) { throw new Error('Background failed'); }
+                                return r.json();
+                            }).then(function (result) {
+                                self.closePreview();
+                                self.change.open = result.status !== 'changed' && result.status !== 'unlocked';
+                                var message = [result.message, result.copyMessage || consent.notice].filter(Boolean).join(' ');
+                                if (self.change.open) { self.artNotice = message; }
+                                self.notify(message);
+                            });
                         }).catch(function () {
                             self.preview.confirming = false;
-                            self.notify('Could not update the background.');
+                            self.notify(translate('Could not update the image.'));
                         }).finally(function () { self.preview.applying = false; });
                         return;
                     }
@@ -2224,7 +2262,7 @@
                             var alert = doc.querySelector('.alert');
                             self.closePreview();
                             self.change.open = false;
-                            self.notify(alert ? alert.textContent.trim() : 'Poster updated');
+                            self.notify(alert ? alert.textContent.trim() : translate('Poster updated'));
                             // Only a poster that really was replaced needs
                             // showing, and only its own card shows it. The grid
                             // is re-rendered solely when that card is not on
@@ -2242,7 +2280,7 @@
                                     : 'gallery:refresh', {});
                             }
                         })
-                        .catch(function () { self.notify('Could not update the poster.'); self.preview.confirming = false; })
+                        .catch(function () { self.notify(translate('Could not update the poster.')); self.preview.confirming = false; })
                         // Clears on success and failure alike; without it a
                         // failed change would leave the preview stranded behind
                         // an overlay that never lifts.
@@ -2297,7 +2335,7 @@
                         .catch(function () {
                             if (self._matchingAsked !== asked) { return; }
                             self.matching.loading = false;
-                            self.matching.error = 'The matching set could not be loaded.';
+                            self.matching.error = translate('The matching set could not be loaded.');
                         });
                 },
                 // Refused while posters are being changed: the work would carry on
@@ -2324,7 +2362,7 @@
                         open: true,
                         loaded: false,
                         src: isNew ? row.url : row.current,
-                        caption: row.title + ', ' + (isNew ? 'new' : (replaced ? 'previous' : 'current')) + ' poster',
+                        caption: row.title + ', ' + (isNew ? translate('new poster') : (replaced ? translate('previous poster') : translate('current poster'))),
                         creator: isNew ? this.matching.creator : '',
                         page: isNew ? (row.page || '') : '',
                     };
@@ -2337,17 +2375,17 @@
                     return this.matching.rows.filter(function (row) { return row.status === status; }).length;
                 },
                 matchingApplyLabel: function () {
-                    if (this.matching.running) { return 'Changing…'; }
-                    if (this.matching.done) { return 'Retry failed'; }
+                    if (this.matching.running) { return translate('Changing…'); }
+                    if (this.matching.done) { return translate('Retry failed'); }
                     var count = this.matchingSelected();
-                    return 'Change ' + count + (count === 1 ? ' poster' : ' posters');
+                    return translate('Change ') + count + (count === 1 ? translate(' poster') : translate(' posters'));
                 },
                 // Cancel while there is something to call off; Close once it is done, or
                 // when there was nothing to apply.
                 matchingLeaveLabel: function () {
-                    if (this.matching.running) { return this.matching.stopping ? 'Stopping…' : 'Stop'; }
+                    if (this.matching.running) { return this.matching.stopping ? translate('Stopping…') : translate('Stop'); }
                     var pending = this.matching.loading || (this.matching.rows.length > 0 && !this.matching.done);
-                    return pending ? 'Cancel' : 'Close';
+                    return pending ? translate('Cancel') : translate('Close');
                 },
                 // What tells rows with the same title apart. The library is only sent
                 // when the items come from more than one.
@@ -2356,10 +2394,10 @@
                 },
                 matchingStatus: function (row) {
                     var words = {
-                        waiting: 'Waiting',
-                        changing: 'Changing…',
-                        changed: 'Changed',
-                        skipped: 'Not changed',
+                        waiting: translate('Waiting'),
+                        changing: translate('Changing…'),
+                        changed: translate('Changed'),
+                        skipped: translate('Not changed'),
                     };
                     return words[row.status] || row.message;
                 },
@@ -2377,7 +2415,7 @@
                 stopMatching: function () {
                     if (!this.matching.running || this.matching.stopping) { return; }
                     this.matching.stopping = true;
-                    this.matching.summary = 'Stopping after this poster…';
+                    this.matching.summary = translate('Stopping after this poster…');
                 },
                 // One poster at a time, through the same address a single change uses,
                 // so each gets the same checks and the same upload and lock. Each one
@@ -2397,8 +2435,8 @@
                         if (i >= rows.length || self.matching.stopping) { return Promise.resolve(); }
                         var row = rows[i];
                         row.status = 'changing';
-                        self.matching.summary = 'Changing ' + (i + 1) + ' of ' + rows.length
-                            + '. Please keep this page open.';
+                        self.matching.summary = translate('Changing ') + (i + 1) + translate(' of ') + rows.length
+                            + translate('. Please keep this page open.');
                         return self._changeMatchingRow(row).then(function () {
                             var stored = row.status === 'changed' || row.status === 'not_sent';
                             if (stored && !refreshCard(row.category, row.filename)) { offScreen = true; }
@@ -2428,7 +2466,7 @@
                         })
                         .then(function (d) {
                             var known = d.status === 'changed' || d.status === 'not_sent';
-                            row.message = d.message || 'Could not change this poster.';
+                            row.message = d.message || translate('Could not change this poster.');
                             row.status = known ? d.status : 'failed';
                             if (d.status !== 'changed') { return; }
                             if (!review.series) { return offerCopy(row.category, row.filename); }
@@ -2439,7 +2477,7 @@
                             }
                         })
                         .catch(function () {
-                            row.message = 'Could not change this poster.';
+                            row.message = translate('Could not change this poster.');
                             row.status = 'failed';
                         });
                 },
@@ -2454,10 +2492,10 @@
                     // Counted over every row, not this run's, so that after a retry it
                     // still describes the whole set.
                     this.matching.summary = [
-                        ['changed', 'changed'],
-                        ['not_sent', 'stored but not sent to Plex'],
-                        ['failed', 'failed'],
-                        ['skipped', 'not changed'],
+                        ['changed', translate('changed')],
+                        ['not_sent', translate('stored but not sent to Plex')],
+                        ['failed', translate('failed')],
+                        ['skipped', translate('not changed')],
                     ].map(function (part) {
                         var count = self.matchingCount(part[0]);
                         return count ? count + ' ' + part[1] : '';
@@ -2908,7 +2946,7 @@
             });
         }
 
-        var WALL_FAILED = 'Could not change this on the wall. Reload the page and try again.';
+        var WALL_FAILED = translate('Could not change this on the wall. Reload the page and try again.');
 
         function submitForm(form) {
             var action = form.getAttribute('action');
@@ -3181,9 +3219,9 @@
             if (form.hasAttribute('data-confirm')) {
                 pendingForm = form;
                 dispatch('gallery:confirm', {
-                    title: form.getAttribute('data-confirm-title') || 'Delete poster?',
+                    title: form.getAttribute('data-confirm-title') || translate('Delete poster?'),
                     message: form.getAttribute('data-confirm'),
-                    label: form.getAttribute('data-confirm-label') || 'Delete',
+                    label: form.getAttribute('data-confirm-label') || translate('Delete'),
                     tone: form.getAttribute('data-confirm-tone') || 'danger',
                 });
                 return;

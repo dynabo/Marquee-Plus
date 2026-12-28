@@ -4,7 +4,7 @@
     {% set active_index = server.second ? 1 : 0 %}
 {% endif %}
 <!DOCTYPE html>
-<html lang="en"{% if server.dual %} data-server-path="{{ server_path }}"{% endif %}>
+<html lang="{{ interface_language }}"{% if server.dual %} data-server-path="{{ server_path }}"{% endif %}>
 <head>
     <meta charset="utf-8">
     {# `interactive-widget=resizes-content` is load-bearing for the pinned mobile
@@ -32,6 +32,10 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+    {% if interface_language == 'fr' %}
+        <script type="application/json" id="translations">{{ browser_messages|json_encode(15)|raw }}</script>
+    {% endif %}
+    <script defer src="{{ asset('/assets/i18n.js') }}"></script>
     <script defer src="{{ asset('/assets/gallery.js') }}"></script>
     <script defer src="{{ asset('/assets/alpine.min.js') }}"></script>
     <script defer src="{{ asset('/assets/app.js') }}"></script>
@@ -97,7 +101,7 @@
                                 @click.outside="moreOpen = false"
                                 @keydown.escape="moreOpen = false; $refs.moreTrigger.focus()"
                                 :aria-expanded="moreOpen ? 'true' : 'false'"
-                                aria-haspopup="menu" aria-label="More actions">
+                                aria-haspopup="menu" aria-label="{{ tr('More actions') }}">
                             {{ nav.overflow_glyph(20) }}
                         </button>
                         {# Absolutely positioned, never fixed. The header carries
@@ -125,7 +129,7 @@
                            panel is still shown, is what gives it something to
                            remember. Harmless for the entries that do navigate. #}
                         <div class="navmenu__panel menu__body" x-show="moreOpen" x-cloak
-                             role="menu" aria-label="More actions"
+                             role="menu" aria-label="{{ tr('More actions') }}"
                              @keydown.escape="moreOpen = false; $refs.moreTrigger.focus()"
                              @click="moreOpen = false; $refs.moreTrigger.focus()" style="display:none">
                             {{ nav.overflow_links(nav_current|default(''), plex_login_required and signed_in()) }}
@@ -142,7 +146,7 @@
                    promise the edge-anchored navigation drawer this menu deliberately
                    isn't. The same mark names the desktop overflow above. #}
                 <button type="button" class="menu-btn" x-ref="menuTrigger" @click="menuOpen = true"
-                        aria-label="Actions" aria-haspopup="true">
+                        aria-label="{{ tr('Actions') }}" aria-haspopup="true">
                     {{ nav.overflow_glyph(24) }}
                 </button>
                 {% include 'partials/_menu.html.twig' %}
@@ -162,7 +166,7 @@
     <footer class="footer">
         {% include 'partials/_attribution.html.twig' %}
         <div><a href="https://getmarquee.now" target="_blank"
-                rel="noopener">{{ app_name }}</a> &middot; v{{ app_version }} &middot; created by Jereme Hancock . fork by dynabo<span class="js-update-note"></span></div>
+                rel="noopener">{{ app_name }}</a> &middot; v{{ app_version }} &middot; created by Jereme Hancock · fork by dynabo<span class="js-update-note"></span></div>
     </footer>
 </body>
 </html>
