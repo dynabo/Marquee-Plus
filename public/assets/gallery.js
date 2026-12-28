@@ -1841,7 +1841,6 @@
 
                 episodes: [],
                 episode: '',
-                artKind: 'background',
                 artNotice: '',
                 seriesRows: [],
                 seriesIndex: 0,
@@ -1853,7 +1852,6 @@
                     this._plexAsked++;
                     this.episodes = [];
                     this.episode = '';
-                    this.artKind = 'background';
                     this.artNotice = '';
                     this.seriesRows.forEach(function (row) {
                         if (row.file) { releaseImage(row.url); }
@@ -1898,7 +1896,7 @@
                 },
                 artQuery: function () {
                     if (this.change.mode !== 'background') { return ''; }
-                    return '&art=' + this.artKind + (this.episode ? '&episode=' + encodeURIComponent(this.episode) : '');
+                    return this.episode ? '&art=thumbnail&episode=' + encodeURIComponent(this.episode) : '&art=background';
                 },
                 customRows: function () {
                     return this.seriesRows.filter(function (row) { return !!row.url; });
@@ -2164,15 +2162,16 @@
                 // once it has painted — hence the guard below, which does not
                 // depend on paint timing. Both are kept: the disabled button
                 // and the overlay communicate, the guard enforces.
-                backgroundConsent: function (category, filename) {
-                    if (this.artKind !== 'background' || !document.documentElement.hasAttribute('data-server-path')) {
+                artworkConsent: function (category, filename, art, episode) {
+                    if (!document.documentElement.hasAttribute('data-server-path')) {
                         return Promise.resolve({ local: true });
                     }
                     var self = this;
                     var check = new FormData();
                     check.append('filename', filename);
                     check.append('offer', '1');
-                    if (this.episode) { check.append('episode', this.episode); }
+                    check.append('art', art);
+                    if (episode) { check.append('episode', episode); }
                     return fetch('/library/' + category + '/change/background', {
                         method: 'POST', headers: withCsrf({ Accept: 'application/json' }), body: check,
                     }).then(function (r) {
@@ -2182,7 +2181,7 @@
                         if (offer.status !== 'offer') {
                             return { local: true, notice: offer.message || translate('The second server is unavailable.') };
                         }
-                        offer.background = true;
+                        offer.art = art;
                         offer.poster = self.preview.src;
                         return new Promise(function (resolve) {
                             self.askCopy({ offer: offer, resolve: resolve });
@@ -2218,9 +2217,10 @@
                     body.append('filename', filename);
                     body.append(field, payload);
                     if (this.change.mode === 'background') {
-                        body.append('art', this.artKind);
+                        var art = this.episode ? 'thumbnail' : 'background';
+                        body.append('art', art);
                         if (this.episode) { body.append('episode', this.episode); }
-                        this.backgroundConsent(category, filename).then(function (consent) {
+                        this.artworkConsent(category, filename, art, this.episode).then(function (consent) {
                             if (!consent) { self.preview.confirming = false; return; }
                             if (consent.confirmation) { body.append('confirmation', consent.confirmation); }
                             return fetch('/library/' + category + '/change/background', {

@@ -4,7 +4,7 @@ Editors need French controls, clearer artwork previews and reliable background c
 
 ## What Changes
 
-Add a language selector, a larger gallery editor, direct episode access and confirmation of background copies. Verify episode art before declaring success.
+Add a language selector, a larger gallery editor, direct episode thumbnail access and confirmation for copying backgrounds and thumbnails.
 
 ## Capabilities
 

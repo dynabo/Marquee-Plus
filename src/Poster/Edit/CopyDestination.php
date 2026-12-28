@@ -13,6 +13,7 @@ use App\Database\PlexItemRepository;
 use App\Plex\Connection\ServerBadge;
 use App\Plex\PlexArtworkReader;
 use App\Plex\PlexBackgroundWriter;
+use App\Plex\PlexPosterWriter;
 use App\Poster\PosterStorage;
 
 /** All dependencies here belong to the receiving server. */
@@ -22,6 +23,7 @@ final readonly class CopyDestination
         public ServerBadge $badge,
         public PlexArtworkReader $artwork,
         public PlexBackgroundWriter $backgrounds,
+        public PlexPosterWriter $thumbs,
         public PlexConfig $plex,
         public PosterStorage $storage,
         public ChangePosterService $change,

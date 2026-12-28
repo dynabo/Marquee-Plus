@@ -23,6 +23,7 @@ use function App\handleRequest;
 use App\Plex\Connection\PlexConnectionStore;
 use App\Plex\PlexArtworkReader;
 use App\Plex\PlexBackgroundWriter;
+use App\Plex\PlexException;
 use App\Plex\PlexPosterWriter;
 use App\Poster\Edit\CopyDestination;
 use App\Tests\AppTestCase;
@@ -222,23 +223,37 @@ final class DualServerTest extends AppTestCase
 
     #[TestWith(['movie', 'both'])]
     #[TestWith(['movie', 'local'])]
+    #[TestWith(['special', 'both'])]
     #[TestWith(['episode', 'both'])]
     #[TestWith(['episode', 'ambiguous'])]
-    #[TestWith(['episode', 'unconfirmed'])]
-    public function testBackgroundCopyChecksBothServersAndSharesOnlyConfirmedBytes(string $kind, string $choice): void
+    #[TestWith(['episode', 'local'])]
+    #[TestWith(['episode', 'sourceFailure'])]
+    #[TestWith(['episode', 'targetFailure'])]
+    #[TestWith(['episode', 'lockFailure'])]
+    #[TestWith(['episode', 'stale'])]
+    public function testArtworkCopyChecksBothServersAndSharesOnlyConfirmedBytes(string $kind, string $choice): void
     {
-        $episode = $kind === 'episode';
+        $episode = $kind !== 'movie';
         $first = $this->createMock(PlexBackgroundWriter::class);
         $second = $this->createMock(PlexBackgroundWriter::class);
+        $firstThumbs = $this->createMock(PlexPosterWriter::class);
+        $secondThumbs = $this->createMock(PlexPosterWriter::class);
         $sourceReader = $this->createMock(PlexArtworkReader::class);
         $otherReader = $this->createMock(PlexArtworkReader::class);
         $args = self::FORM;
         $endpoint = '/library/movies/change/background';
-        if ($episode) {
-            $repo = new PlexItemRepository(new Database($this->dir . '/marquee.sqlite'));
+        $repo = new PlexItemRepository(new Database($this->dir . '/marquee.sqlite'));
+        if ($kind === 'special') {
+            $repo->upsert(new PlexItemRecord('41', 'season', 'tv-seasons', 'Shows', 'Specials', 'Test.png', 1, seasonNumber: 0, tmdbId: '23', parentTitle: 'Test'));
+            $this->other->upsert(new PlexItemRecord('42', 'season', 'tv-seasons', 'Series', 'Specials', 'Other.png', 1, seasonNumber: 0, tmdbId: '23', parentTitle: 'Test'));
+            $args = ['filename' => 'Test.png', 'episode' => '51', 'art' => 'thumbnail'];
+            $endpoint = '/library/tv-seasons/change/background';
+            $sourceReader->method('episodes')->with('41')->willReturn([['key' => '51', 'title' => 'Bonus', 'number' => 1]]);
+            $otherReader->method('episodes')->with('42')->willReturn([['key' => '61', 'title' => 'Bonus', 'number' => 1]]);
+        } elseif ($episode) {
             $repo->upsert(new PlexItemRecord('41', 'show', 'tv-shows', 'Shows', 'Test', 'Test.png', 1, tmdbId: '23'));
             $this->other->upsert(new PlexItemRecord('42', 'show', 'tv-shows', 'Series', 'Test', 'Other.png', 1, tmdbId: '23'));
-            $args = ['filename' => 'Test.png', 'episode' => '51'];
+            $args = ['filename' => 'Test.png', 'episode' => '51', 'art' => 'thumbnail'];
             $endpoint = '/library/tv-shows/change/background';
             $sourceReader->method('showEpisodes')->with('41')->willReturn([
                 ['key' => '51', 'title' => 'Pilot', 'number' => 1, 'season' => 2],
@@ -250,17 +265,30 @@ final class DualServerTest extends AppTestCase
         }
         $bytes = $this->pngBytes(16, 9);
         $http = $this->createMock(ClientInterface::class);
-        $http->expects($choice === 'ambiguous' ? self::never() : self::once())->method('request')->willReturn(new Response(200, [], $bytes));
-        $first->expects($episode && $choice !== 'ambiguous' ? self::once() : self::never())->method('applyEpisodeBackground')->with('51', $bytes)->willReturn($choice !== 'unconfirmed');
+        $write = !in_array($choice, ['ambiguous', 'stale'], true);
+        $copy = in_array($choice, ['both', 'targetFailure', 'lockFailure'], true);
+        $http->expects($write ? self::once() : self::never())->method('request')->willReturn(new Response(200, [], $bytes));
         $first->expects(!$episode ? self::once() : self::never())->method('uploadBackground')->with('7', $bytes);
-        $first->expects(in_array($choice, ['both', 'local'], true) ? self::once() : self::never())->method('lockBackground');
-        $second->expects($episode && $choice === 'both' ? self::once() : self::never())->method('applyEpisodeBackground')->with('61', $bytes)->willReturn(true);
-        $second->expects(!$episode && $choice === 'both' ? self::once() : self::never())->method('uploadBackground')->with('9', $bytes);
-        $second->expects($choice === 'both' ? self::once() : self::never())->method('lockBackground')->with($episode ? '61' : '9');
-        $target = buildContainer([PlexBackgroundWriter::class => $second, PlexArtworkReader::class => $otherReader], ServerProfile::primary()->other());
+        $first->expects(!$episode ? self::once() : self::never())->method('lockBackground')->with('7');
+        $second->expects(!$episode && $copy ? self::once() : self::never())->method('uploadBackground')->with('9', $bytes);
+        $second->expects(!$episode && $copy ? self::once() : self::never())->method('lockBackground')->with('9');
+        $sourceUpload = $firstThumbs->expects($episode && $write ? self::once() : self::never())->method('uploadPoster')->with('51', $bytes);
+        $firstThumbs->expects($episode && $write && $choice !== 'sourceFailure' ? self::once() : self::never())->method('lockPoster')->with('51');
+        $targetUpload = $secondThumbs->expects($episode && $copy ? self::once() : self::never())->method('uploadPoster')->with('61', $bytes);
+        $targetLock = $secondThumbs->expects($episode && $copy && $choice !== 'targetFailure' ? self::once() : self::never())->method('lockPoster')->with('61');
+        if ($choice === 'sourceFailure') {
+            $sourceUpload->willThrowException(PlexException::connectionFailed());
+        } elseif ($choice === 'targetFailure') {
+            $targetUpload->willThrowException(PlexException::connectionFailed());
+        } elseif ($choice === 'lockFailure') {
+            $targetLock->willThrowException(PlexException::connectionFailed());
+        }
+        $target = buildContainer([
+            PlexBackgroundWriter::class => $second, PlexPosterWriter::class => $secondThumbs, PlexArtworkReader::class => $otherReader,
+        ], ServerProfile::primary()->other());
         $app = createApp(buildContainer([
             'copy.target' => $target->get(CopyDestination::class),
-            PlexBackgroundWriter::class => $first, PlexArtworkReader::class => $sourceReader,
+            PlexBackgroundWriter::class => $first, PlexPosterWriter::class => $firstThumbs, PlexArtworkReader::class => $sourceReader,
             ClientInterface::class => $http,
         ]));
         $offer = json_decode((string) $this->postForm($app, $endpoint, $args + ['offer' => '1'])->getBody(), true);
@@ -272,12 +300,25 @@ final class DualServerTest extends AppTestCase
         }
         self::assertSame('offer', $offer['status']);
         self::assertIsString($offer['confirmation']);
+        if ($kind === 'special') {
+            self::assertSame('Test · S0E1 · Bonus', $offer['title']);
+        }
         $args['url'] = 'https://93.184.216.34/art.png';
         if ($choice !== 'local') {
             $args['confirmation'] = $offer['confirmation'];
         }
+        if ($choice === 'stale') {
+            unset($args['episode'], $args['art']);
+        }
         $reply = (string) $this->postForm($app, $endpoint, $args)->getBody();
-        self::assertStringContainsString($choice === 'unconfirmed' ? '"unconfirmed"' : '"changed"', $reply);
+        self::assertStringContainsString(in_array($choice, ['sourceFailure', 'stale'], true) ? '"failed"' : '"changed"', $reply);
+        if ($episode && $copy) {
+            self::assertStringContainsString(match ($choice) {
+                'targetFailure' => 'The second server could not apply the thumbnail.',
+                'lockFailure' => 'Thumbnail copied but not locked on the second server.',
+                default => 'Thumbnail also applied to the second server.',
+            }, $reply);
+        }
         if ($choice === 'both') {
             self::assertStringContainsString('"failed"', (string) $this->postForm($app, $endpoint, $args)->getBody());
         }

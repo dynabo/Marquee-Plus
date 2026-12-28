@@ -436,52 +436,6 @@ final class HttpPlexClient implements PlexClient, PlexPosterWriter, PlexBackgrou
         $this->write('POST', sprintf('/library/metadata/%s/arts', rawurlencode($ratingKey)), ['body' => $imageBytes]);
     }
 
-    public function applyEpisodeBackground(string $ratingKey, string $imageBytes, ?string $existing = null): bool
-    {
-        $path = '/library/metadata/' . rawurlencode($ratingKey);
-        $before = [];
-        if ($existing === null) {
-            $before = array_column($this->itemArt($ratingKey)->uploaded(), 'posterKey');
-            $this->uploadBackground($ratingKey, $imageBytes);
-        } else {
-            $this->write('PUT', $path . '/art?' . http_build_query(['url' => $existing]));
-        }
-        $selected = $existing;
-        // A successful POST alone can leave Plex showing the series art. Select
-        // only a unique new upload. Never guess based on list order.
-        for ($attempt = 0; $attempt < 4; ++$attempt) {
-            if ($attempt > 0) {
-                usleep(200000 * $attempt);
-            }
-            $new = [];
-            $arts = $this->itemArt($ratingKey);
-            foreach ($existing === null ? $arts->uploaded() : $arts->candidates as $candidate) {
-                if ($existing === null ? !in_array($candidate->posterKey, $before, true) : $candidate->posterKey === $existing) {
-                    $new[] = $candidate;
-                }
-            }
-            if (count($new) !== 1) {
-                continue;
-            }
-            $candidate = $new[0];
-            if (!$candidate->selected && $selected === null) {
-                $selected = $candidate->posterKey;
-                $this->write('PUT', $path . '/art?' . http_build_query(['url' => $selected]));
-                continue;
-            }
-            if ($candidate->selected && ($selected === null || $selected === $candidate->posterKey)) {
-                $episode = $this->get($path)->Video;
-                $artPath = (string) $episode['art'];
-                if ((string) $episode['ratingKey'] === $ratingKey
-                    && ($artPath === $path . '/art' || str_starts_with($artPath, $path . '/art/'))) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
     public function lockBackground(string $ratingKey): void
     {
         $this->write('PUT', sprintf('/library/metadata/%s?art.locked=1', rawurlencode($ratingKey)));

@@ -32,7 +32,7 @@ final readonly class BackgroundSync
         $pending = $this->session->get(self::PENDING);
         $this->session->set(self::PENDING, null);
         $target = $this->target;
-        if (!$target || !$target->accessible() || $this->plex->serverUrl === $target->plex->serverUrl || $art['thumbnail']) {
+        if (!$target || !$target->accessible() || $this->plex->serverUrl === $target->plex->serverUrl) {
             return null;
         }
         $match = $target->match($source);
@@ -41,7 +41,10 @@ final readonly class BackgroundSync
         }
         $key = $match->ratingKey;
         $title = $match->mediaType === 'season' ? $match->parentTitle . ' · S' . $match->seasonNumber : $match->title;
-        if ($art['number'] !== null) {
+        if ($art['thumbnail']) {
+            if ($art['season'] === null || $art['number'] === null) {
+                return null;
+            }
             $episodes = $match->mediaType === 'show'
                 ? $target->artwork->showEpisodes($key) : $target->artwork->episodes($key);
             $matches = [];
@@ -80,25 +83,31 @@ final readonly class BackgroundSync
         ];
     }
 
-    public function send(string $key, bool $episode, string $bytes): string
+    public function send(string $key, bool $thumbnail, string $bytes): string
     {
-        $writer = $this->target?->backgrounds;
-        try {
-            if ($writer === null || ($episode && !$writer->applyEpisodeBackground($key, $bytes))) {
-                return 'The second server did not confirm the episode background.';
-            }
-            if (!$episode) {
-                $writer->uploadBackground($key, $bytes);
-            }
-        } catch (PlexException) {
-            return 'The second server could not apply the background.';
+        $target = $this->target;
+        if ($target === null) {
+            return 'The second server is unavailable.';
         }
         try {
-            $writer->lockBackground($key);
+            if ($thumbnail) {
+                $target->thumbs->uploadPoster($key, $bytes);
+            } else {
+                $target->backgrounds->uploadBackground($key, $bytes);
+            }
         } catch (PlexException) {
-            return 'Background copied but not locked on the second server.';
+            return $thumbnail ? 'The second server could not apply the thumbnail.' : 'The second server could not apply the background.';
+        }
+        try {
+            if ($thumbnail) {
+                $target->thumbs->lockPoster($key);
+            } else {
+                $target->backgrounds->lockBackground($key);
+            }
+        } catch (PlexException) {
+            return $thumbnail ? 'Thumbnail copied but not locked on the second server.' : 'Background copied but not locked on the second server.';
         }
 
-        return 'Background also applied to the second server.';
+        return $thumbnail ? 'Thumbnail also applied to the second server.' : 'Background also applied to the second server.';
     }
 }

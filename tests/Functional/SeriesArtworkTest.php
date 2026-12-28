@@ -169,7 +169,7 @@ final class SeriesArtworkTest extends AppTestCase
 
     #[TestWith(['thumbnail'])]
     #[TestWith(['background'])]
-    public function testEpisodeTargetAndLockAreIndependent(string $art): void
+    public function testEpisodeOnlyAcceptsThumbnailChanges(string $art): void
     {
         $reader = $this->createMock(PlexArtworkReader::class);
         $reader->method('episodes')->with('21')->willReturn([['key' => '34', 'number' => 1, 'title' => 'Pilot']]);
@@ -177,11 +177,11 @@ final class SeriesArtworkTest extends AppTestCase
         $backgrounds = $this->createMock(PlexBackgroundWriter::class);
         $image = $this->pngBytes(16, 9);
         $http = $this->createMock(ClientInterface::class);
-        $http->expects(self::once())->method('request')->willReturn(new Response(200, [], $image));
+        $http->expects($art === 'thumbnail' ? self::once() : self::never())->method('request')->willReturn(new Response(200, [], $image));
         $thumbs->expects($art === 'thumbnail' ? self::once() : self::never())->method('uploadPoster')->with('34', $image);
         $thumbs->expects($art === 'thumbnail' ? self::once() : self::never())->method('lockPoster')->with('34');
-        $backgrounds->expects($art === 'background' ? self::once() : self::never())->method('applyEpisodeBackground')->with('34', $image)->willReturn(true);
-        $backgrounds->expects($art === 'background' ? self::once() : self::never())->method('lockBackground')->with('34');
+        $backgrounds->expects(self::never())->method('uploadBackground');
+        $backgrounds->expects(self::never())->method('lockBackground');
         $app = $this->makeSignedInApp($this->env(), [
             ClientInterface::class => static fn (): ClientInterface => $http,
             PlexArtworkReader::class => static fn (): PlexArtworkReader => $reader,
@@ -193,8 +193,11 @@ final class SeriesArtworkTest extends AppTestCase
         $form = ['filename' => 's0.png', 'url' => self::URL, 'art' => $art];
         $invalid = $this->postForm($app, self::BACKGROUND, $form + ['episode' => '999']);
         self::assertStringContainsString('"status":"failed"', (string) $invalid->getBody());
-        $valid = $this->postForm($app, self::BACKGROUND, $form + ['episode' => '34']);
-        self::assertStringContainsString('"status":"changed"', (string) $valid->getBody());
+        if ($art === 'thumbnail') {
+            self::assertStringContainsString('"status":"failed"', (string) $this->postForm($app, self::BACKGROUND, $form)->getBody());
+        }
+        $result = $this->postForm($app, self::BACKGROUND, $form + ['episode' => '34']);
+        self::assertStringContainsString($art === 'thumbnail' ? '"status":"changed"' : '"status":"failed"', (string) $result->getBody());
     }
 
     public function testOnlySignedPlexArtForThisTargetCanBeApplied(): void

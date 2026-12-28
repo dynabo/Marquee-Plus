@@ -192,13 +192,13 @@
         <div class="modal__backdrop" @click="change.open = false"></div>
         {# Reserve the same space across source tabs while results load. #}
         <div class="modal__panel modal__panel--wide artwork-editor" :class="change.mode === 'background' ? 'artwork-wide' : ''"
-             role="dialog" aria-modal="true" :aria-label="change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Change thumbnail') }}' : '{{ tr('Change background') }}') : change.mode === 'series' ? '{{ tr('Series sets') }}' : '{{ tr('Change poster') }}'" tabindex="-1">
+             role="dialog" aria-modal="true" :aria-label="change.mode === 'background' ? (episode ? '{{ tr('Change thumbnail') }}' : '{{ tr('Change background') }}') : change.mode === 'series' ? '{{ tr('Series sets') }}' : '{{ tr('Change poster') }}'" tabindex="-1">
             {# Grab handle: hidden on desktop, the drag-to-dismiss target on a
                phone. A real element rather than a pseudo-element so touch can
                actually target it — see _overlays.html.twig. #}
             <div class="sheet__grip"><span class="sheet__handle"></span></div>
             <div class="modal__head">
-                <h2 x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Change thumbnail') }}' : '{{ tr('Change background') }}') : change.mode === 'series' ? '{{ tr('Series sets') }}' : '{{ tr('Change poster') }}'">{{ tr('Change poster') }}</h2>
+                <h2 x-text="change.mode === 'background' ? (episode ? '{{ tr('Change thumbnail') }}' : '{{ tr('Change background') }}') : change.mode === 'series' ? '{{ tr('Series sets') }}' : '{{ tr('Change poster') }}'">{{ tr('Change poster') }}</h2>
                 <button type="button" class="modal__close" @click="change.open = false" aria-label="{{ tr('Close') }}">&times;</button>
             </div>
             <div class="modal__body">
@@ -210,7 +210,7 @@
                     <button type="button" class="btn btn--small" :aria-pressed="change.mode === 'series'"
                             x-show="change.category !== 'movies'" @click="artworkMode('series')">{{ tr('Series sets') }}</button>
                     <button type="button" class="btn btn--small" :aria-pressed="change.mode === 'background'"
-                            @click="artworkMode('background')">{{ tr('Background') }}</button>
+                            @click="artworkMode('background')" x-text="change.category === 'movies' ? '{{ tr('Background') }}' : '{{ tr('Background and thumbnails') }}'">{{ tr('Background') }}</button>
                 </div>
                 <div class="modal__tabs">
                     <button type="button" :class="change.tab === 'upload' ? 'is-active' : ''" @click="change.tab = 'upload'">{{ tr('Upload') }}</button>
@@ -241,17 +241,14 @@
 
                 <div x-show="change.mode === 'background'">
                     <div class="art-target" x-show="change.category === 'tv-seasons' || change.category === 'tv-shows'">
-                        <select aria-label="{{ tr('Season or episode') }}" class="input select"
-                                @change="episode = $el.value; artKind = 'background'; refreshTarget()">
-                            <option value="" :selected="!episode" x-text="change.category === 'tv-shows' ? '{{ tr('Series background · Choose an episode') }}' : '{{ tr('Season background') }}'"></option>
-                            <template x-for="ep in episodes" :key="ep.key">
-                                <option :value="ep.key" :selected="episode === ep.key" x-text="(ep.season == null ? '' : 'S' + ep.season) + 'E' + ep.number + ' · ' + ep.title"></option>
-                            </template>
-                        </select>
-                        <select aria-label="{{ tr('Episode image') }}" class="input select" x-show="episode"
-                                :value="artKind" @change="artKind = $el.value; refreshTarget()">
-                            <option value="background">{{ tr('Background') }}</option>
-                            <option value="thumbnail">{{ tr('Thumbnail') }}</option>
+                        <select aria-label="{{ tr('Background or episode thumbnail') }}" class="input select"
+                                @change="episode = $el.value; artNotice = ''; refreshTarget()">
+                            <option value="" :selected="!episode" x-text="change.category === 'tv-shows' ? '{{ tr('Series background') }}' : '{{ tr('Season background') }}'"></option>
+                            <optgroup label="{{ tr('Episode thumbnails') }}" x-show="episodes.length">
+                                <template x-for="ep in episodes" :key="ep.key">
+                                    <option :value="ep.key" :selected="episode === ep.key" x-text="(ep.season == null ? '' : 'S' + ep.season) + 'E' + ep.number + ' · ' + ep.title"></option>
+                                </template>
+                            </optgroup>
                         </select>
                     </div>
                     <p class="stats" x-text="artNotice || '{{ tr('Landscape image (16:9). You can confirm a copy if the other server has a unique match.') }}'"></p>
@@ -280,13 +277,13 @@
                     <form class="form" x-show="change.tab === 'upload'" @submit.prevent="openUploadPreview()">
                         <label for="change-file">{{ tr('Image file (JPG, PNG, or WebP)') }}</label>
                         <input id="change-file" x-ref="changeFile" type="file" name="poster" accept="image/jpeg,image/png,image/webp" required>
-                        <button type="submit" class="btn btn--accent" x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Preview thumbnail') }}' : '{{ tr('Preview background') }}') : '{{ tr('Upload poster') }}'">{{ tr('Upload poster') }}</button>
+                        <button type="submit" class="btn btn--accent" x-text="change.mode === 'background' ? (episode ? '{{ tr('Preview thumbnail') }}' : '{{ tr('Preview background') }}') : '{{ tr('Upload poster') }}'">{{ tr('Upload poster') }}</button>
                     </form>
 
                     <form class="form" x-show="change.tab === 'url'" @submit.prevent="openUrlPreview()">
                         <label for="change-url">{{ tr('Image URL') }}</label>
                         <input id="change-url" x-ref="changeUrl" type="url" name="url" placeholder="https://…" required>
-                        <button type="submit" class="btn btn--accent" x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Preview thumbnail') }}' : '{{ tr('Preview background') }}') : '{{ tr('Fetch poster') }}'">{{ tr('Fetch poster') }}</button>
+                        <button type="submit" class="btn btn--accent" x-text="change.mode === 'background' ? (episode ? '{{ tr('Preview thumbnail') }}' : '{{ tr('Preview background') }}') : '{{ tr('Fetch poster') }}'">{{ tr('Fetch poster') }}</button>
                     </form>
 
                 </div>
@@ -452,7 +449,7 @@
        aria-disabled controls in the bar below were unreachable by keyboard: the
        manager had no way to know there was a dialog here to move focus into. #}
     <div class="viewer viewer--preview" x-show="preview.open" x-cloak
-         role="dialog" aria-modal="true" :aria-label="change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Preview thumbnail') }}' : '{{ tr('Preview background') }}') : '{{ tr('Preview poster') }}'" tabindex="-1"
+         role="dialog" aria-modal="true" :aria-label="change.mode === 'background' ? (episode ? '{{ tr('Preview thumbnail') }}' : '{{ tr('Preview background') }}') : '{{ tr('Preview poster') }}'" tabindex="-1"
          @click.self="closePreview()"
          @keydown.escape.window="if (!matching.open) closePreview()" style="display:none">
         {# The stage now covers the space beside the image, so it has to close the
@@ -502,7 +499,7 @@
             </div>
             <div class="viewer__actions" x-show="!preview.confirming" :class="preview.set ? 'viewer__actions--three' : ''">
                 <button type="button" class="btn btn--accent" @click="change.mode === 'series' ? addToSeries() : preview.confirming = true"
-                        x-text="change.mode === 'series' ? '{{ tr('Add to set') }}' : change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Use this thumbnail') }}' : '{{ tr('Use this background') }}') : '{{ tr('Use this poster') }}'">{{ tr('Use this poster') }}</button>
+                        x-text="change.mode === 'series' ? '{{ tr('Add to set') }}' : change.mode === 'background' ? (episode ? '{{ tr('Use this thumbnail') }}' : '{{ tr('Use this background') }}') : '{{ tr('Use this poster') }}'">{{ tr('Use this poster') }}</button>
                 {# Offered whenever the poster arrived with a set, and for no other
                    reason. The server leaves out a set not worth opening; which
                    service sent it is not known here and is not the question. #}
@@ -527,10 +524,10 @@
                dismiss the confirm bar out from under a change already in flight. #}
             <div class="viewer__actions" x-show="preview.confirming" x-cloak>
                 <template x-if="change.mode !== 'background'"><span class="viewer__ask">{{ tr('Change the poster to this one?') }}</span></template>
-                <span class="viewer__ask" x-show="change.mode === 'background'" x-text="artKind === 'thumbnail' ? '{{ tr('Change this episode thumbnail in Plex?') }}' : '{{ tr('Change this background in Plex?') }}'"></span>
+                <span class="viewer__ask" x-show="change.mode === 'background'" x-text="episode ? '{{ tr('Change this episode thumbnail in Plex?') }}' : '{{ tr('Change this background in Plex?') }}'"></span>
                 <button type="button" class="btn btn--accent" @click="applyPreview()"
                         :aria-disabled="preview.applying ? 'true' : 'false'"
-                        x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Change thumbnail') }}' : '{{ tr('Change background') }}') : '{{ tr('Change poster') }}'">{{ tr('Change poster') }}</button>
+                        x-text="change.mode === 'background' ? (episode ? '{{ tr('Change thumbnail') }}' : '{{ tr('Change background') }}') : '{{ tr('Change poster') }}'">{{ tr('Change poster') }}</button>
                 <button type="button" class="btn" @click="if (!preview.applying) preview.confirming = false"
                         :aria-disabled="preview.applying ? 'true' : 'false'">{{ tr('Cancel') }}</button>
             </div>
@@ -545,8 +542,8 @@
         <div class="overlay" x-show="preview.applying" x-cloak style="display:none">
             <div class="overlay__box">
                 <div class="spinner"></div>
-                <p><strong x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Changing thumbnail…') }}' : '{{ tr('Changing background…') }}') : '{{ tr('Changing poster…') }}'">{{ tr('Changing poster…') }}</strong></p>
-                <p class="stats" x-text="change.mode === 'background' ? (artKind === 'thumbnail' ? '{{ tr('Sending the thumbnail to Plex.') }}' : '{{ tr('Sending the background to Plex. Please keep this page open.') }}') : '{{ tr('Fetching the poster and sending it to Plex. Please keep this page open.') }}'"></p>
+                <p><strong x-text="change.mode === 'background' ? (episode ? '{{ tr('Changing thumbnail…') }}' : '{{ tr('Changing background…') }}') : '{{ tr('Changing poster…') }}'">{{ tr('Changing poster…') }}</strong></p>
+                <p class="stats" x-text="change.mode === 'background' ? (episode ? '{{ tr('Sending the thumbnail to Plex.') }}' : '{{ tr('Sending the background to Plex. Please keep this page open.') }}') : '{{ tr('Fetching the poster and sending it to Plex. Please keep this page open.') }}'"></p>
             </div>
         </div>
     </div>
@@ -821,7 +818,7 @@
                     <button type="button" class="modal__close" aria-label="{{ tr('Close') }}" @click="answerCopy(false)">&times;</button>
                 </div>
                 <div id="copy-details" class="copy-details">
-                    <img class="copy-poster" :class="copy.offer.background ? 'is-background' : ''" :src="copy.offer.poster || null" alt="">
+                    <img class="copy-poster" :class="copy.offer.art ? 'is-background' : ''" :src="copy.offer.poster || null" alt="">
                     <div class="copy-info">
                         <strong x-text="copy.offer.title"></strong>
                         <span class="copy-library" x-text="copy.offer.library"></span>
@@ -830,13 +827,14 @@
                             <span aria-hidden="true">{{ icons.icon('import', 18) }}</span>
                             <strong x-text="copy.offer.destination"></strong>
                         </div>
-                        <p x-show="copy.offer.background">{{ tr('Replace the background on both Plex servers?') }}</p>
-                        <p x-show="!copy.offer.background">{{ tr('This will replace the poster on') }} <strong x-text="copy.offer.destination"></strong> {{ tr('in Marquee and Plex.') }}</p>
+                        <p x-show="copy.offer.art === 'background'">{{ tr('Replace the background on both Plex servers?') }}</p>
+                        <p x-show="copy.offer.art === 'thumbnail'">{{ tr('Replace this episode thumbnail on both Plex servers?') }}</p>
+                        <p x-show="!copy.offer.art">{{ tr('This will replace the poster on') }} <strong x-text="copy.offer.destination"></strong> {{ tr('in Marquee and Plex.') }}</p>
                     </div>
                 </div>
                 <div class="modal__actions">
-                    <button type="button" class="btn btn--accent" @click="answerCopy(true)" x-text="copy.offer.background ? '{{ tr('Both servers') }}' : '{{ tr('Apply poster') }}'">{{ tr('Apply poster') }}</button>
-                    <button type="button" class="btn" x-show="copy.offer.background" @click="answerCopy('local')">{{ tr('This server only') }}</button>
+                    <button type="button" class="btn btn--accent" @click="answerCopy(true)" x-text="copy.offer.art ? '{{ tr('Both servers') }}' : '{{ tr('Apply poster') }}'">{{ tr('Apply poster') }}</button>
+                    <button type="button" class="btn" x-show="copy.offer.art" @click="answerCopy('local')">{{ tr('This server only') }}</button>
                     <button type="button" class="btn" @click="answerCopy(false)">{{ tr('Cancel') }}</button>
                 </div>
             </div>

@@ -4,7 +4,7 @@ Editors need consistent sources for Plex artwork and a predictable time to impor
 
 ## What Changes
 
-Add episode art and thumbnails, source tabs for backgrounds and series, a local scan hour, stable gallery controls and fork attribution.
+Add episode thumbnails, source tabs for backgrounds and series, a local scan hour, stable gallery controls and fork attribution.
 
 ## Capabilities
 

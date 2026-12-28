@@ -4,7 +4,7 @@
 The editor SHALL support file, URL, Plex and online selection for backgrounds and series sets, and distinguish episode thumbnails from backgrounds.
 
 #### Scenario: Update an episode
-- **WHEN** an editor applies an episode thumbnail
+- **WHEN** an editor applies an episode thumbnail to this server only
 - **THEN** only the selected episode thumbnail on the active server changes
 
 #### Scenario: Review a set

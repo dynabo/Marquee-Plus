@@ -120,11 +120,10 @@ final class ChangePosterController
 
         $body = (array) $request->getParsedBody();
         $image = $request->getUploadedFiles()['poster'] ?? $body['url'] ?? null;
-        $thumbnail = ($body['art'] ?? '') === 'thumbnail';
-        $name = $thumbnail ? 'Episode thumbnail' : 'Background';
         try {
             $target = $this->artTarget($item, $body);
             $key = $target['key'];
+            $thumbnail = $target['thumbnail'];
             if (($body['offer'] ?? null) === '1') {
                 return $this->json($response, $this->sync->resolve($item, $target) ?? [
                     'status' => 'unmatched', 'message' => 'No unique match on a connected second server.',
@@ -138,14 +137,12 @@ final class ChangePosterController
                     return $this->json($response, ['status' => 'failed', 'message' => 'The copy expired or the match changed. Please try again.']);
                 }
             }
-            $existing = null;
             if (isset($body['token'])) {
                 $path = is_string($body['token']) ? $this->signedPaths->pathFor($body['token']) : null;
                 $candidate = $path === null ? null : $this->artList($target)->withPath($path);
                 if ($path === null || $candidate === null) {
                     throw UploadException::failed();
                 }
-                $existing = $candidate->posterKey !== '' ? $candidate->posterKey : null;
                 $bytes = $this->plex->imageAt($path);
                 if ($bytes === '') {
                     throw UploadException::failed();
@@ -157,13 +154,6 @@ final class ChangePosterController
             }
             if ($thumbnail) {
                 $this->thumbs->uploadPoster($key, $bytes);
-            } elseif ($target['number'] !== null) {
-                if (!$this->backgrounds->applyEpisodeBackground($key, $bytes, $existing)) {
-                    return $this->json($response, [
-                        'status' => 'unconfirmed',
-                        'message' => 'Plex did not confirm a separate episode background. It may keep showing the series background.',
-                    ]);
-                }
             } else {
                 $this->backgrounds->uploadBackground($key, $bytes);
             }
@@ -171,6 +161,7 @@ final class ChangePosterController
             return $this->json($response, ['status' => 'failed', 'message' => $this->plexMessage->for($e)]);
         }
         $status = 'changed';
+        $name = $thumbnail ? 'Episode thumbnail' : 'Background';
         $message = $name . ' updated in Plex.';
         try {
             if ($thumbnail) {
@@ -182,7 +173,7 @@ final class ChangePosterController
             $status = 'unlocked';
             $message = $name . ' uploaded, but Plex could not lock it against future refreshes.';
         }
-        $copy = $other === null ? null : $this->sync->send($other['key'], $target['number'] !== null, $bytes);
+        $copy = $other === null ? null : $this->sync->send($other['key'], $thumbnail, $bytes);
 
         return $this->json($response, ['status' => $status, 'message' => $message, 'copyMessage' => $copy]);
     }
@@ -221,12 +212,12 @@ final class ChangePosterController
         if (!array_key_exists('episode', $input) && $art === 'background') {
             return ['key' => $item->ratingKey, 'thumbnail' => false, 'number' => null, 'season' => null];
         }
-        if ($item->mediaType !== 'movie' && is_string($input['episode'] ?? null)) {
+        if ($art === 'thumbnail' && $item->mediaType !== 'movie' && is_string($input['episode'] ?? null)) {
             $episodes = $item->mediaType === 'show'
                 ? $this->artwork->showEpisodes($item->ratingKey) : $this->artwork->episodes($item->ratingKey);
             foreach ($episodes as $episode) {
                 if ($episode['key'] === $input['episode']) {
-                    return ['key' => $episode['key'], 'thumbnail' => $art === 'thumbnail', 'number' => $episode['number'], 'season' => $episode['season'] ?? $item->seasonNumber];
+                    return ['key' => $episode['key'], 'thumbnail' => true, 'number' => $episode['number'], 'season' => $episode['season'] ?? $item->seasonNumber];
                 }
             }
         }

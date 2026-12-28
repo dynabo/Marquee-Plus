@@ -88,7 +88,8 @@ detects storage problems but cannot recover lost files.
 - **Custom series sets.** Combine uploaded files, image URLs and Plex artwork in
   a single review, or choose a complete set in **Find Posters**.
 - **Backgrounds and episode thumbnails.** Change the landscape art for movies,
-  shows, seasons and episodes. Episode thumbnails are independently editable.
+  shows and seasons. Edit episode thumbnails from a show or season and optionally
+  copy them to the other server.
 - **Scheduled imports.** Under **Settings → Auto-import**, select the media types,
   interval and scan hour for each server. Daily imports start at the chosen hour
   in the container’s time zone. The default is midnight. Shorter intervals repeat
@@ -375,24 +376,21 @@ works even when the films share no words in their names.
   search on its own.
 - A collection that is missing a film your library holds gets the same offer.
 
-### Plex backgrounds
+### Plex backgrounds and episode thumbnails
 
-Open **Change poster → Background** on a linked movie, show or season. On a
-show, the episode selector lists all seasons directly from Plex. On a season,
-it lists only that season’s episodes. Keep the initial selection to edit the
-show or season, or choose an episode and select **Background** for its detail
-screen or **Thumbnail** for the episode list.
+For a movie, open **Change poster → Background**. For a show or season, open
+**Change poster → Background and thumbnails**. Keep the initial selection to
+edit the show or season background. Select an episode to edit its thumbnail.
+The show lists episodes from all seasons, while a season lists only its own.
+Marquee does not offer separate episode backgrounds because Plex apps can
+continue to display the series background.
 
 Choose **Upload**, **From URL**, **Plex Posters** or **Find Posters**. Preview
 the landscape image (16:9 recommended) and confirm. When the second server
 has a unique match, choose **Both servers**, **This server only** or **Cancel**.
-Episode matches also require the same season and episode number. Copying sends
-the same image to the second server after the first update succeeds. Episode
-thumbnails remain local to the active server. Local poster files stay unchanged.
-
-Some Plex clients display the series background even after Plex accepts an
-episode image. Marquee checks the selected artwork and episode metadata. If
-Plex does not confirm the background, Marquee reports this and skips the copy.
+Episode matches require the same series, season number and episode number.
+Copying sends the same image to the second server after the first update
+succeeds. Local poster files stay unchanged.
 
 **Find Posters** uses available online artwork from Plex. To search TMDB directly
 for backdrops and episode stills, set the optional container environment variable

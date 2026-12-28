@@ -706,48 +706,4 @@ final class HttpPlexClientTest extends TestCase
         );
         self::assertSame('/library/metadata/10/allLeaves', $this->lastRequest($mock)->getUri()->getPath());
     }
-
-    public function testEpisodeUploadSelectsANewUploadAndChecksTheEpisodeItself(): void
-    {
-        $arts = '<MediaContainer><Photo key="/library/metadata/34/art/5" ratingKey="upload://new" selected="%s"/></MediaContainer>';
-        $mock = new MockHandler([
-            new Response(200, [], '<MediaContainer/>'),
-            new Response(200),
-            new Response(200, [], sprintf($arts, '0')),
-            static function (RequestInterface $request): Response {
-                self::assertSame('PUT', $request->getMethod());
-                self::assertSame('/library/metadata/34/art?url=upload%3A%2F%2Fnew', $request->getRequestTarget());
-
-                return new Response(200);
-            },
-            new Response(200, [], sprintf($arts, '1')),
-            new Response(200, [], '<MediaContainer><Video ratingKey="34" art="/library/metadata/34/art/5"/></MediaContainer>'),
-        ]);
-        self::assertTrue($this->recordingClient($mock)->applyEpisodeBackground('34', 'bytes'));
-    }
-
-    public function testExistingEpisodeArtworkIsSelectedWithoutUploadingADuplicate(): void
-    {
-        $mock = new MockHandler([
-            static function (RequestInterface $request): Response {
-                self::assertSame('PUT', $request->getMethod());
-                self::assertSame('/library/metadata/34/art?url=media%3A%2F%2Fstill', $request->getRequestTarget());
-
-                return new Response(200);
-            },
-            new Response(200, [], '<MediaContainer><Photo key="/art" ratingKey="media://still" selected="1"/></MediaContainer>'),
-            new Response(200, [], '<MediaContainer><Video ratingKey="34" art="/library/metadata/34/art"/></MediaContainer>'),
-        ]);
-        self::assertTrue($this->recordingClient($mock)->applyEpisodeBackground('34', 'bytes', 'media://still'));
-    }
-
-    public function testAnAcceptedUploadWithOnlySeriesArtIsNotASuccess(): void
-    {
-        $replies = [new Response(200, [], '<MediaContainer/>'), new Response(200)];
-        for ($i = 0; $i < 4; ++$i) {
-            $replies[] = new Response(200, [], '<MediaContainer><Photo key="/art" ratingKey="upload://new" selected="1"/></MediaContainer>');
-            $replies[] = new Response(200, [], '<MediaContainer><Video ratingKey="34" art="/library/metadata/20/art/5"/></MediaContainer>');
-        }
-        self::assertFalse($this->client($replies)->applyEpisodeBackground('34', 'bytes'));
-    }
 }
