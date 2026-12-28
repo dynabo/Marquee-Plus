@@ -1,14 +1,16 @@
 # <img src="public/assets/logo.svg" alt="" width="40" height="40" align="absmiddle"> Marquee-Plus
 
-**Manage artwork for one or two Plex servers from a single dashboard.** Each server
-can have a different owner. Browse the galleries separately and choose when to
-share a poster between them.
+**Manage posters, backgrounds and episode thumbnails for one or two Plex servers.**
+Switch between independent galleries, review a whole series at once and confirm
+which changes to share. Each server can have its own owner, colors, logo,
+language and import schedule.
 
-[Docker Compose](#quick-start-docker-compose) · [Portainer upgrades](#portainer-updates-with-existing-data) · [Configuration](#configuration) · [Artwork tools](#artwork-tools)
+[Quick start](#quick-start-docker-compose) · [Portainer upgrades](#portainer-updates-with-existing-data) · [Themes and logos](#themes-and-logos) · [Artwork tools](#artwork-tools) · [Release downloads](https://github.com/dynabo/Marquee-Plus/releases/tag/v2.20.0-dual-plex)
 
 Marquee-Plus is a community fork of [Marquee](https://github.com/jeremehancock/Marquee),
-based on **2.20.0**. It runs in one container on Linux **AMD64** and **ARM64**.
-Use `ghcr.io/dynabo/marquee-plus:latest` for Docker Compose and Portainer.
+based on **2.20.0**. Run one container on Linux **AMD64** or **ARM64** using
+`ghcr.io/dynabo/marquee-plus:latest`. The [release](https://github.com/dynabo/Marquee-Plus/releases/tag/v2.20.0-dual-plex)
+also includes Docker archives for offline installation and Compose files pinned to the tested build.
 
 > [!IMPORTANT]
 > **Upgrading an existing stack?** Change the image to
@@ -17,6 +19,24 @@ Use `ghcr.io/dynabo/marquee-plus:latest` for Docker Compose and Portainer.
 > and your existing `/config` mount unchanged. Back up the entire mount first.
 
 ## What Marquee-Plus adds
+
+### Themes and logos
+
+Give each server a distinct look so you can tell at a glance which library you
+are editing. Open **Settings → Appearance** on the active server.
+
+1. Choose **Original**, **Ocean**, **Forest**, **Plum** or **Daylight** as a starting point.
+2. Select the circle for the page background, panels or accent. Drag the marker
+   in the gradient and move the hue slider, or enter a six-digit HEX code or
+   individual RGB values. The preview updates as you edit.
+3. Choose a logo for the header and browser tab. Upload a PNG, JPEG or WebP up
+   to 2 MB and 2048 × 2048 pixels. A square image works best.
+4. Select **Save settings**. The gallery, menus, editor and Poster Wall use the
+   saved theme. Choose **Original** to reset colors and **Restore the original
+   logo** to remove a custom logo. You can reset either one independently.
+
+For French, choose **Settings → Language → Français** below **Site title**.
+Plex titles, library names and custom server names stay as supplied.
 
 ### Two galleries, one dashboard
 
@@ -75,18 +95,10 @@ detects storage problems but cannot recover lost files.
 
 ### Artwork tools
 
-- **French interface.** Choose **Settings → Language → Français** below **Site title**.
-  Each server saves its own preference. Plex titles and custom server names stay
-  as supplied.
-- **Appearance.** In **Settings → Appearance**, pick a preset or click a color
-  circle to set the page, panels and accent. Drag the color selector or enter HEX
-  or RGB values. The preview updates as you edit. Upload a PNG, JPEG or WebP
-  logo (up to 2 MB, 2048 × 2048 pixels) for the header and favicon. Select
-  **Original** to reset colors or **Restore the original logo** to remove an upload.
-  Save settings to apply the changes to the current server, including its wall.
 - **Wider gallery.** Desktop screens from 1280 pixels show eight posters per row.
   Short rows stay centered and smaller screens adapt to the available space.
-  The highlighted **Clear search** link restores the current gallery.
+  The highlighted **Clear search** link restores the current gallery. The larger
+  artwork editor keeps its size when switching between image sources.
 - **Series sets.** Search from a show, a linked season or **Related posters**.
   Compare the series cover and available season posters side by side, see which
   seasons are missing and apply the checked artwork in one step. A separate
@@ -388,8 +400,6 @@ For a movie, open **Change poster → Background**. For a show or season, open
 **Change poster → Background and thumbnails**. Keep the initial selection to
 edit the show or season background. Select an episode to edit its thumbnail.
 The show lists episodes from all seasons, while a season lists only its own.
-Marquee does not offer separate episode backgrounds because Plex apps can
-continue to display the series background.
 
 Choose **Upload**, **From URL**, **Plex Posters** or **Find Posters**. Preview
 the landscape image (16:9 recommended) and confirm. When the second server
@@ -592,9 +602,10 @@ phone. Changes apply on the next page you load, with no restart.
 
 | Group | What you can change |
 | --- | --- |
-| Presentation | Site title, posters per page, default sort, whether leading articles are ignored when sorting, maximum upload size (in MB) |
+| Presentation | Site title, interface language, posters per page, default sort, whether leading articles are ignored when sorting, maximum upload size (in MB) |
+| Appearance | Color presets, page and panel backgrounds, accent color, header logo and favicon |
 | Plex | Connect and request timeouts, whether Kometa's `Overlay` label is removed when a poster is sent |
-| Auto-import | Whether to import on a schedule, how often, which types, and whether to lock the posters it imports in Plex |
+| Auto-import | Schedule, start hour, media types and whether to lock imported posters in Plex |
 | Session | How long you stay signed in, in whole days |
 | Updates | Whether to check GitHub for a newer release |
 | Libraries | Which Plex libraries to exclude |
