@@ -11,4 +11,6 @@
 # off therefore had no cron process, so enabling the setting later could never
 # take effect — the bug that made the schedule worth moving into the app.
 
+# Keep minute zero aligned with UTC even in half-hour time zones.
+export TZ=Etc/UTC
 exec busybox crond -f -S -l 7

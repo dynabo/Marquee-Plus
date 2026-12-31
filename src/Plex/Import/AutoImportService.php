@@ -38,88 +38,81 @@ final class AutoImportService
     ) {
     }
 
-    public function run(?DateTimeImmutable $now = null): ?ImportResult
+    private string $reason = '';
+
+    public function skipReason(): string
+    {
+        return $this->reason;
+    }
+
+    public function run(?DateTimeImmutable $now = null, ?ImportRun $run = null): ?ImportResult
     {
         $now ??= new DateTimeImmutable();
         $schedule = new AutoImportSchedule($this->config->interval, $this->config->hour);
 
         if (!$this->config->enabled) {
-            $this->logger->info('Auto-import is disabled; skipping.');
+            $this->reason = 'Auto-import is disabled.';
+            $this->logger->info($this->reason);
 
             return null;
         }
-
         if (!$schedule->isDue($now, $this->schedule->lastCompletedSlot())) {
-            // Deliberately not logged at info. With an hourly tick and a daily
-            // schedule this is twenty-three out of every twenty-four wake-ups,
-            // and a log that is mostly this is a log nobody reads.
-            $this->logger->debug('Auto-import is not due yet; skipping.');
+            $this->reason = sprintf('Outside the scheduled UTC slot or already complete (%02d:00, %s).', $this->config->hour, $this->config->interval->value);
+            $this->logger->debug($this->reason);
 
             return null;
         }
-
-        $runningSince = $this->schedule->runningSince();
-        if ($runningSince !== null && !$schedule->isAbandoned($now, $runningSince)) {
-            $this->logger->info('Auto-import is already running; skipping this tick.');
-
-            return null;
-        }
-        if ($runningSince !== null) {
-            // A run that never released the guard. Proceeding is the lesser
-            // failure: overlapping imports cost time, whereas a guard nobody
-            // clears would stop auto-import until someone noticed, which — being
-            // silent and unattended — could be months.
-            $this->logger->warning('Auto-import found an abandoned run; starting a new one.');
-        }
-
         if (!$this->plex->isConfigured()) {
-            $this->logger->warning('Auto-import skipped: Plex is not configured.');
+            $this->reason = 'Auto-import skipped: Plex is not configured.';
+            $this->logger->warning($this->reason);
 
             return null;
         }
-
         $mediaTypes = $this->config->mediaTypes();
         if ($mediaTypes === []) {
-            $this->logger->info('Auto-import skipped: no media types are enabled.');
+            $this->reason = 'Auto-import skipped: no media types are enabled.';
+            $this->logger->info($this->reason);
 
             return null;
         }
 
-        // libraries() already omits excluded libraries, so an empty list here
-        // means there is genuinely nothing to import.
-        $sectionKeys = [];
-        foreach ($this->plex->libraries() as $library) {
-            $sectionKeys[] = $library->key;
-        }
-
-        if ($sectionKeys === []) {
-            $this->logger->info('Auto-import skipped: no libraries to import.');
+        // A live OS lock is authoritative, even after a crash left a database
+        // timestamp behind. Keep the time-based guard for standalone callers.
+        $runningSince = $this->schedule->runningSince();
+        $busy = $run !== null
+            ? !$run->start(true)
+            : $runningSince !== null && !$schedule->isAbandoned($now, $runningSince);
+        if ($busy) {
+            $this->reason = 'Auto-import skipped: another import is running.';
+            $this->logger->info($this->reason);
 
             return null;
         }
-
-        // Only now is a run actually starting, so only now is the guard taken.
-        // Taking it before the checks above would mean a disabled or
-        // unconfigured install repeatedly claiming and releasing it for nothing.
-        $this->schedule->markRunning($now->getTimestamp());
 
         try {
-            $result = $this->import->import($sectionKeys, $mediaTypes, false, $this->config->importLock());
+            $this->schedule->markRunning($now->getTimestamp());
+            try {
+                // Use the same filtered snapshot for selection and import.
+                $libraries = $this->plex->libraries();
+                if ($libraries === []) {
+                    $this->reason = 'Auto-import skipped: no libraries to import.';
+                    $this->logger->info($this->reason);
+                    $run?->finish($this->reason);
+
+                    return null;
+                }
+                $result = $this->import->importLibraries($libraries, $mediaTypes, false, $this->config->importLock(), $run);
+                $this->schedule->recordCompleted($schedule->slotFor($now));
+            } finally {
+                $this->schedule->clearRunning();
+            }
         } catch (Throwable $e) {
-            // Released on failure as well as on success. A failed import that
-            // left the guard held would stop every later tick, turning one
-            // unreachable Plex server into auto-import never running again.
-            $this->schedule->clearRunning();
+            $run?->finish('Import failed. Please try again.', true);
 
             throw $e;
         }
 
-        // Recorded on completion, never on start: a run interrupted part-way
-        // leaves its slot outstanding and is retried at the next tick, because a
-        // half-finished import is not an import.
-        $this->schedule->recordCompleted($schedule->slotFor($now));
-        $this->schedule->clearRunning();
-
+        $run?->finish($result->summary(), $result->failed() > 0);
         $this->logger->info('Auto-import complete. ' . $result->summary());
 
         return $result;

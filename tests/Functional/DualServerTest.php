@@ -21,6 +21,8 @@ use App\Database\PlexServerRepository;
 use function App\handleRequest;
 
 use App\Plex\Connection\PlexConnectionStore;
+use App\Plex\Import\AutoImportService;
+use App\Plex\Import\ImportRun;
 use App\Plex\PlexArtworkReader;
 use App\Plex\PlexBackgroundWriter;
 use App\Plex\PlexException;
@@ -30,7 +32,11 @@ use App\Settings\SettingsStore;
 use App\Tests\AppTestCase;
 use App\Tests\Support\FakePlexPosterWriter;
 use App\Tests\Support\MakesImages;
+use DateTimeImmutable;
+use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\TestWith;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -79,6 +85,68 @@ final class DualServerTest extends AppTestCase
         }
         $_SESSION = [];
         $this->removeDir($this->dir);
+    }
+
+    public function testSecondScheduleWorksDuringFirstImportAndUsesOnlyItsOwnSelection(): void
+    {
+        $primary = ServerProfile::primary();
+        $first = buildContainer(server: $primary)->get(ImportRun::class);
+        self::assertInstanceOf(ImportRun::class, $first);
+        self::assertTrue($first->start(false));
+        $another = buildContainer(server: $primary)->get(ImportRun::class);
+        self::assertInstanceOf(ImportRun::class, $another);
+        self::assertFalse($another->start(true));
+
+        $settings = buildContainer(server: $primary->other())->get(SettingsStore::class);
+        self::assertInstanceOf(SettingsStore::class, $settings);
+        $settings->setMany([
+            'auto_import_enabled' => true, 'auto_import_hour' => 19,
+            'auto_import_movies' => false, 'auto_import_shows' => true,
+            'excluded_libraries' => ['Hidden'],
+        ]);
+        $libraries = '<MediaContainer><Directory type="movie" key="1" title="Films"/>'
+            . '<Directory type="show" key="2" title="Shows"/><Directory type="show" key="3" title="Hidden"/></MediaContainer>';
+        $mock = new MockHandler([
+            new Response(200, [], $libraries),
+            new Response(200, [], '<MediaContainer><Directory ratingKey="23" title="Series" thumb="/cover"/></MediaContainer>'),
+            new Response(200, [], $this->pngBytes(3, 5)),
+        ]);
+        $http = new Client(['handler' => HandlerStack::create($mock)]);
+        $container = buildContainer([ClientInterface::class => $http], $primary->other());
+        $auto = $container->get(AutoImportService::class);
+        $run = $container->get(ImportRun::class);
+        self::assertInstanceOf(AutoImportService::class, $auto);
+        self::assertInstanceOf(ImportRun::class, $run);
+        self::assertNull($auto->run(new DateTimeImmutable('2026-07-14 19:00 Europe/Paris'), $run));
+        $time = new DateTimeImmutable('2026-07-14 21:00 Europe/Paris');
+        self::assertSame(1, $auto->run($time, $run)?->imported(), $auto->skipReason());
+        self::assertNull($auto->run($time, $run));
+        self::assertSame('Shows', $this->other->findByRatingKey('23')?->libraryTitle);
+        $request = $mock->getLastRequest();
+        self::assertNotNull($request);
+        self::assertSame('second', $request->getUri()->getHost());
+        self::assertSame('other-owner', $request->getHeaderLine('X-Plex-Token'));
+        self::assertSame('running', $another->status()['state']);
+        self::assertSame('complete', $run->status()['state']);
+        self::assertTrue($run->status()['scheduled']);
+        $first->finish('Done');
+        self::assertTrue($another->start(true));
+        $another->finish('Done');
+    }
+
+    public function testInterruptedImportDoesNotBlockTheNextOne(): void
+    {
+        $run = buildContainer()->get(ImportRun::class);
+        self::assertInstanceOf(ImportRun::class, $run);
+        self::assertTrue($run->start(false));
+        unset($run);
+        gc_collect_cycles();
+        $next = buildContainer()->get(ImportRun::class);
+        self::assertInstanceOf(ImportRun::class, $next);
+        self::assertSame('failed', $next->status()['state']);
+        self::assertTrue($next->start(false));
+        $next->finish('Done');
+        self::assertSame('complete', $next->status()['state']);
     }
 
     public function testUpdateCheckSeesBothProfilesAndNeverRecreatesAMissingIndex(): void

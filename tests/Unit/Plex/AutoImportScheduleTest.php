@@ -83,16 +83,19 @@ final class AutoImportScheduleTest extends TestCase
         self::assertGreaterThan($lastOfShortDay, $firstOfNextDay);
     }
 
-    public function testSlotsFollowLocalTimeRatherThanUtc(): void
+    public function testScheduleUsesOnlyUtcIncludingSummerAndFractionalOffsets(): void
     {
-        // Local midnight in Chicago is 05:00 or 06:00 UTC. A schedule anchored to
-        // UTC would fire in the middle of the user's evening.
-        $schedule = new AutoImportSchedule(AutoImportInterval::Daily);
-
-        $lateEvening = $schedule->slotFor($this->at('2026-08-18 23:00:00', 'America/Chicago'));
-        $justAfterMidnight = $schedule->slotFor($this->at('2026-08-19 00:30:00', 'America/Chicago'));
-
-        self::assertGreaterThan($lateEvening, $justAfterMidnight);
+        $schedule = new AutoImportSchedule(AutoImportInterval::Daily, 19);
+        foreach ([
+            ['2026-01-05 20:00', 'Europe/Paris'],
+            ['2026-07-05 21:00', 'Europe/Paris'],
+            ['2026-01-06 00:45', 'Asia/Kathmandu'],
+        ] as [$time, $zone]) {
+            $tick = $this->at($time, $zone);
+            self::assertTrue($schedule->isDue($tick, null));
+            self::assertFalse($schedule->isDue($tick->modify('-1 hour'), null));
+            self::assertFalse($schedule->isDue($tick, $schedule->slotFor($tick)));
+        }
     }
 
     public function testAFreshInstallIsDue(): void
@@ -122,30 +125,24 @@ final class AutoImportScheduleTest extends TestCase
         self::assertTrue($schedule->isDue($this->at('2026-08-19 00:00:00'), $completed));
     }
 
-    /**
-     * The behaviour a crontab could not give: an install that was switched off
-     * at its scheduled time runs when it comes back, rather than waiting a full
-     * interval.
-     */
-    public function testAMissedSlotIsDueAtTheNextTick(): void
+    public function testMissedTicksAreNeverReplayed(): void
     {
-        $schedule = new AutoImportSchedule(AutoImportInterval::Daily);
-
-        $completed = $schedule->slotFor($this->at('2026-08-17 00:00:00'));
-
-        // Started at 03:00 having missed midnight.
-        self::assertTrue($schedule->isDue($this->at('2026-08-18 03:00:00'), $completed));
+        $schedule = new AutoImportSchedule(AutoImportInterval::Daily, 9);
+        $previous = $schedule->slotFor($this->at('2026-08-17 09:00:00'));
+        foreach ([null, $previous] as $last) {
+            self::assertFalse($schedule->isDue($this->at('2026-08-19 08:00:00'), $last));
+            self::assertTrue($schedule->isDue($this->at('2026-08-19 09:00:04'), $last));
+            self::assertFalse($schedule->isDue($this->at('2026-08-19 09:20:00'), $last));
+            self::assertFalse($schedule->isDue($this->at('2026-08-19 10:00:00'), $last));
+        }
     }
 
-    public function testCatchUpDoesNotRepeat(): void
+    public function testMovingTheHourDoesNotSuppressTheNewTime(): void
     {
-        $schedule = new AutoImportSchedule(AutoImportInterval::Daily);
-
-        // Several slots were missed; the catch-up run records the current one.
-        $now = $this->at('2026-08-18 03:00:00');
-        $completed = $schedule->slotFor($now);
-
-        self::assertFalse($schedule->isDue($this->at('2026-08-18 04:00:00'), $completed));
+        $first = new AutoImportSchedule(AutoImportInterval::Daily, 8);
+        $last = $first->slotFor($this->at('2026-08-18 08:00'));
+        $later = new AutoImportSchedule(AutoImportInterval::Daily, 18);
+        self::assertTrue($later->isDue($this->at('2026-08-18 18:00'), $last));
     }
 
     /**
@@ -172,7 +169,7 @@ final class AutoImportScheduleTest extends TestCase
         self::assertTrue($schedule->isAbandoned($now, $ancient));
     }
 
-    public function testDailyScanWaitsForChosenHourThenCatchesUpOnlyOnce(): void
+    public function testDailyScanRunsOnlyAtChosenHour(): void
     {
         $schedule = new AutoImportSchedule(AutoImportInterval::Daily, 19);
         $before = $this->at('2026-08-18 18:59');
@@ -180,7 +177,7 @@ final class AutoImportScheduleTest extends TestCase
         self::assertTrue($schedule->isDue($this->at('2026-08-18 19:00'), null));
         $slot = $schedule->slotFor($this->at('2026-08-18 20:30'));
         self::assertFalse($schedule->isDue($this->at('2026-08-19 18:00'), $slot));
-        self::assertTrue($schedule->isDue($this->at('2026-08-19 20:00'), $slot));
+        self::assertFalse($schedule->isDue($this->at('2026-08-19 20:00'), $slot));
     }
 
     public function testSixHourlyScanCrossesMidnight(): void

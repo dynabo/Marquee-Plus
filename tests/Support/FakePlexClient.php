@@ -87,6 +87,11 @@ class FakePlexClient implements PlexClient
         return $this->libraries;
     }
 
+    public function streamItems(PlexLibrary $library): iterable
+    {
+        return $this->items($library);
+    }
+
     public function items(PlexLibrary $library): array
     {
         return $this->itemsByLibrary[$library->key] ?? [];

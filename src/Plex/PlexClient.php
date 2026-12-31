@@ -45,6 +45,9 @@ interface PlexClient
      */
     public function items(PlexLibrary $library): array;
 
+    /** @return iterable<PlexItem> Iterate a large library one page at a time. */
+    public function streamItems(PlexLibrary $library): iterable;
+
     /**
      * @return list<PlexItem>
      */

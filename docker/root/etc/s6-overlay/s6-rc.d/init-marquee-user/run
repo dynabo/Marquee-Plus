@@ -19,9 +19,7 @@ usermod -o -u "$PUID" abc
 # proxy reports as ERR_HTTP2_PROTOCOL_ERROR and a blank page.
 chown -R abc:abc /var/lib/nginx
 
-# TZ, for both clocks that matter. crond reads the system zone (and TZ itself),
-# but PHP reads neither, only date.timezone. AutoImportSchedule anchors its
-# slots at local midnight and relies on the two agreeing.
+# General container and PHP time zone. The import scheduler always uses UTC.
 TZ=${TZ:-Etc/UTC}
 if [[ ! -f "/usr/share/zoneinfo/${TZ}" ]]; then
     echo "TZ '${TZ}' is not a known timezone; using Etc/UTC"

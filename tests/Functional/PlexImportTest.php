@@ -156,6 +156,17 @@ final class PlexImportTest extends AppTestCase
         self::assertSame(302, $response->getStatusCode());
         self::assertSame('/plex', $response->getHeaderLine('Location'));
 
+        $status = $this->get($app, '/plex/import/status');
+        self::assertSame(200, $status->getStatusCode());
+        self::assertSame('no-store', $status->getHeaderLine('Cache-Control'));
+        $job = json_decode((string) $status->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($job);
+        self::assertSame('complete', $job['state']);
+        self::assertFalse($job['scheduled']);
+        self::assertSame('Imported 1 poster.', $job['message']);
+        self::assertIsString($job['started']);
+        self::assertStringEndsWith(' UTC', $job['started']);
+
         $files = array_filter(
             scandir($this->postersDir . '/movies') ?: [],
             fn (string $f): bool => is_file($this->postersDir . '/movies/' . $f),

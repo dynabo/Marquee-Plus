@@ -47,3 +47,8 @@ chmod +x /app/auto-import.sh
 # Hourly is enough: every interval offered (1h/3h/6h/12h/24h) is a whole number
 # of hours dividing the day, so the application can hit each of its slots exactly.
 echo "0 * * * * /app/auto-import.sh" > /etc/crontabs/abc
+
+# Independent jobs let a slow first server run across the second one's tick.
+if [[ -n "${PLEX_SERVER_URL_2:-}" ]]; then
+    echo "0 * * * * /app/auto-import.sh 2" >> /etc/crontabs/abc
+fi

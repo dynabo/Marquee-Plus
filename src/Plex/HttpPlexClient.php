@@ -64,23 +64,32 @@ final class HttpPlexClient implements PlexClient, PlexPosterWriter, PlexBackgrou
 
     public function items(PlexLibrary $library): array
     {
-        // `includeGuids=1` adds each item's external ids to the listing. Without
-        // it they are only available one metadata request per item, which would
-        // make an import's cost scale with library size.
-        $xml = $this->get(sprintf('/library/sections/%s/all?includeGuids=1', rawurlencode($library->key)));
+        return iterator_to_array($this->streamItems($library), false);
+    }
 
-        $items = [];
-        if ($library->isMovie()) {
-            foreach ($xml->Video as $video) {
-                $items[] = $this->item($video, PlexMediaType::Movie, $library);
+    public function streamItems(PlexLibrary $library): iterable
+    {
+        $path = sprintf('/library/sections/%s/all?includeGuids=1', rawurlencode($library->key));
+        $type = $library->isMovie() ? PlexMediaType::Movie : PlexMediaType::Show;
+        $offset = 0;
+        do {
+            $xml = $this->get($path . '&X-Plex-Container-Start=' . $offset . '&X-Plex-Container-Size=250');
+            if (isset($xml['offset']) && (int) $xml['offset'] !== $offset) {
+                throw PlexException::unexpectedResponse();
             }
-        } else {
-            foreach ($xml->Directory as $directory) {
-                $items[] = $this->item($directory, PlexMediaType::Show, $library);
+            $count = 0;
+            foreach ($library->isMovie() ? $xml->Video : $xml->Directory as $entry) {
+                ++$count;
+                yield $this->item($entry, $type, $library);
             }
-        }
-
-        return $items;
+            $offset += $count;
+            // Servers without pagination metadata return a complete listing.
+            $total = isset($xml['totalSize']) ? (int) $xml['totalSize'] : $offset;
+            if ($count === 0 && $offset < $total) {
+                throw PlexException::unexpectedResponse();
+            }
+            unset($xml, $entry);
+        } while ($offset < $total);
     }
 
     public function seasons(PlexItem $show): array

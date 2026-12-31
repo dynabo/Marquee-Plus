@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Config\LibraryExclusions;
 use App\Plex\Import\ImportLock;
+use App\Plex\Import\ImportRun;
 use App\Plex\Import\ImportService;
 use App\Plex\PlexClient;
 use App\Plex\PlexException;
@@ -16,7 +17,9 @@ use App\Support\LastCategory;
 use App\Support\Session\SessionInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Log\LoggerInterface;
 use Slim\Views\Twig;
+use Throwable;
 
 /**
  * The Plex page: choose libraries and media types, and run an import.
@@ -27,6 +30,8 @@ final class PlexImportController
         private readonly Twig $twig,
         private readonly PlexClient $plex,
         private readonly ImportService $import,
+        private readonly ImportRun $run,
+        private readonly LoggerInterface $logger,
         private readonly Flash $flash,
         private readonly SessionInterface $session,
         private readonly LibraryExclusions $exclusions,
@@ -49,6 +54,7 @@ final class PlexImportController
         }
 
         return $this->twig->render($response, 'plex.html.twig', [
+            'import_status' => $this->run->status(),
             'configured' => $configured,
             'libraries' => $libraries,
             // The client has already dropped excluded libraries, so an empty
@@ -88,15 +94,54 @@ final class PlexImportController
         $force = isset($body['force']);
         $lock = ImportLock::fromFormValue($body['lock'] ?? null);
 
-        try {
-            $result = $this->import->import($sections, $types, $force, $lock);
-            $succeeded = $result->imported() > 0 || $result->skipped() > 0;
-            $this->flash->add($succeeded ? 'success' : 'error', $result->summary());
-        } catch (PlexException $e) {
-            $this->flash->add('error', $this->plexMessage->for($e));
+        if (!$this->run->start(false)) {
+            if ($request->getHeaderLine('X-Requested-With') === 'fetch') {
+                return $this->status($request, $response)->withStatus(409);
+            }
+            $this->flash->add('error', 'An import is already running on this server.');
+
+            return $this->backToPlex($response);
+        }
+
+        // Finish the HTTP response and release the session before contacting
+        // Plex. The profile lock bounds background work to one FPM worker per
+        // server, leaving the other workers available for navigation.
+        $work = function () use ($sections, $types, $force, $lock): void {
+            try {
+                $result = $this->import->import($sections, $types, $force, $lock, $this->run);
+                $this->run->finish($result->summary(), $result->failed() > 0);
+            } catch (Throwable $e) {
+                $this->logger->error('Manual Plex import failed.', ['exception' => $e]);
+                $this->run->finish($e instanceof PlexException ? $this->plexMessage->for($e) : 'Import failed. Please try again.', true);
+            }
+        };
+
+        if (function_exists('fastcgi_finish_request')) {
+            ignore_user_abort(true);
+            register_shutdown_function(static function () use ($work): void {
+                session_write_close();
+                fastcgi_finish_request();
+                set_time_limit(0);
+                $work();
+            });
+            if ($request->getHeaderLine('X-Requested-With') === 'fetch') {
+                return $this->status($request, $response)->withStatus(202);
+            }
+        } else {
+            // The PHP development server has no FastCGI response boundary.
+            $work();
+            $status = $this->run->status();
+            $this->flash->add($status['state'] === 'complete' ? 'success' : 'error', $status['message']);
         }
 
         return $this->backToPlex($response);
+    }
+
+    public function status(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $response->getBody()->write(json_encode($this->run->status(), JSON_THROW_ON_ERROR));
+
+        return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');
     }
 
     /**

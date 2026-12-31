@@ -91,7 +91,7 @@ final class AutoImportServiceTest extends TestCase
             ['20' => [new PlexItem('200', PlexMediaType::Season, 'Season 1', null, '/t/200', 'TV', 'Severance')]],
         );
 
-        $result = $this->service($plex, $this->config(true, true, true, false))->run();
+        $result = $this->service($plex, $this->config(true, true, true, false))->run($this->at('2026-08-18 00:00:00'));
 
         self::assertNotNull($result);
         self::assertSame(2, $result->imported());
@@ -113,7 +113,7 @@ final class AutoImportServiceTest extends TestCase
             excluded: ['Kids'],
         );
 
-        $result = $this->service($plex, $this->config(true, true, false, false))->run();
+        $result = $this->service($plex, $this->config(true, true, false, false))->run($this->at('2026-08-18 00:00:00'));
 
         self::assertNotNull($result);
         self::assertSame(1, $result->imported());
@@ -128,7 +128,7 @@ final class AutoImportServiceTest extends TestCase
             excluded: ['Movies'],
         );
 
-        self::assertNull($this->service($plex, $this->config(true, true, false, false))->run());
+        self::assertNull($this->service($plex, $this->config(true, true, false, false))->run($this->at('2026-08-18 00:00:00')));
         self::assertSame(0, $this->countFiles('movies'));
     }
 
@@ -136,7 +136,7 @@ final class AutoImportServiceTest extends TestCase
     {
         $plex = new FakePlexClient([new PlexLibrary('1', 'Movies', 'movie')]);
 
-        self::assertNull($this->service($plex, $this->config(false, true, false, false))->run());
+        self::assertNull($this->service($plex, $this->config(false, true, false, false))->run($this->at('2026-08-18 00:00:00')));
         self::assertSame(0, $this->countFiles('movies'));
     }
 
@@ -144,14 +144,14 @@ final class AutoImportServiceTest extends TestCase
     {
         $plex = new FakePlexClient([new PlexLibrary('1', 'Movies', 'movie')]);
 
-        self::assertNull($this->service($plex, $this->config(true, false, false, false))->run());
+        self::assertNull($this->service($plex, $this->config(true, false, false, false))->run($this->at('2026-08-18 00:00:00')));
     }
 
     public function testUnconfiguredDoesNothing(): void
     {
         $plex = new FakePlexClient([new PlexLibrary('1', 'Movies', 'movie')], configured: false);
 
-        self::assertNull($this->service($plex, $this->config(true, true, false, false))->run());
+        self::assertNull($this->service($plex, $this->config(true, true, false, false))->run($this->at('2026-08-18 00:00:00')));
     }
 
     // ---- Scheduling ----
@@ -189,27 +189,18 @@ final class AutoImportServiceTest extends TestCase
         self::assertNotNull($service->run($this->at('2026-08-19 00:00:00')));
     }
 
-    /**
-     * A container that was off at midnight imports when it comes back, rather
-     * than waiting a full day — and does so once, not once per missed slot.
-     */
-    public function testAMissedSlotIsCaughtUpExactlyOnce(): void
+    public function testMissedSlotWaitsForNextScheduledRun(): void
     {
         $service = $this->service($this->library(), $this->config(true, true, false, false));
 
         $service->run($this->at('2026-08-15 00:00:00'));
 
         // Three days later, having been switched off in between.
-        self::assertNotNull($service->run($this->at('2026-08-18 03:00:00')));
+        self::assertNull($service->run($this->at('2026-08-18 03:00:00')));
         self::assertNull($service->run($this->at('2026-08-18 04:00:00')));
     }
 
-    /**
-     * Losing the schedule state is a deleted database. It costs one import and
-     * nothing else — the bound under which `application-shell` admits this state
-     * into the cache at all.
-     */
-    public function testLosingTheStateCostsOneImportAndNoError(): void
+    public function testLosingTheStateStillWaitsForTheNextScheduledHour(): void
     {
         $service = $this->service($this->library(), $this->config(true, true, false, false));
         $service->run($this->at('2026-08-18 00:00:00'));
@@ -217,7 +208,8 @@ final class AutoImportServiceTest extends TestCase
         // A fresh database, as deleting the file gives.
         $fresh = $this->service($this->library(), $this->config(true, true, false, false));
 
-        self::assertNotNull($fresh->run($this->at('2026-08-18 13:00:00')));
+        self::assertNull($fresh->run($this->at('2026-08-18 13:00:00')));
+        self::assertNotNull($fresh->run($this->at('2026-08-19 00:00:00')));
     }
 
     public function testATickDuringARunIsSkipped(): void
@@ -225,7 +217,7 @@ final class AutoImportServiceTest extends TestCase
         $service = $this->service($this->library(), $this->config(true, true, false, false));
         $this->schedule->markRunning($this->at('2026-08-18 00:00:00')->getTimestamp());
 
-        self::assertNull($service->run($this->at('2026-08-18 00:30:00')));
+        self::assertNull($service->run($this->at('2026-08-18 00:00:10')));
         self::assertSame(0, $this->countFiles('movies'));
     }
 

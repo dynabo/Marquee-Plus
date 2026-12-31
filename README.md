@@ -111,7 +111,7 @@ detects storage problems but cannot recover lost files.
   copy them to the other server.
 - **Scheduled imports.** Under **Settings → Auto-import**, select the media types,
   interval and scan hour for each server. Daily imports start at the chosen hour
-  in the container’s time zone. The default is midnight. Shorter intervals repeat
+  in UTC. The default is midnight UTC. Shorter intervals repeat
   around that hour. A six-hour interval anchored at 02:00 also runs at 08:00,
   14:00 and 20:00. Marquee imports titles that Plex has already indexed.
 
@@ -166,8 +166,13 @@ by [tvtime.dev](https://tvtime.dev).
   button again to reverse it; each one remembers its direction. Set the install
   default under **Settings**.
 - **Auto-import:** import on a schedule (every 1, 3, 6, 12 or 24 hours). Changing
-  it needs no restart, and an install that was off at its scheduled time imports
-  when it comes back.
+  it needs no restart. Each server runs independently, on the hour in UTC.
+  A missed scan waits until the next scheduled time. The existing media type
+  selections and library exclusions apply separately to each server.
+- **Large manual imports** run in the background in Docker. Close the import
+  panel or browser and reopen **Import from Plex** to see progress and the
+  last result. Only one import runs per server at a time. If the container
+  stops during an import, start another import to pick up remaining posters.
 - **Library exclusions:** hide chosen Plex libraries from Marquee and from every
   import. You select them from a list, so there are no names to mistype.
 - **Orphan detection:** find and remove posters whose media is gone from Plex, or

@@ -113,67 +113,23 @@ to notice it had been enabled.
 - **WHEN** the container starts with any combination of auto-import settings
 - **THEN** the scheduler process is running
 
-### Requirement: A run is due at the interval's slots
-The system SHALL treat the day as divided into slots of the configured interval,
-anchored at midnight in the container's local time, and SHALL run an import when
-a tick falls in a slot the install has not yet completed.
+### Requirement: Each server runs on its scheduled UTC hour
+The scheduler SHALL use UTC and each profile's saved hour and interval.
+The hour defaults to midnight. Cron SHALL launch a separate hourly job for
+each configured server. A slow or unreachable server SHALL NOT delay the other.
+Each job SHALL respect the profile's enabled media types and library exclusions.
 
-The offered intervals SHALL keep the firing times they had when the schedule
-lived in the container: daily at midnight, and every 12, 6, 3, or 1 hours from
-midnight. The set of choices SHALL NOT change in this change.
+#### Scenario: An interval crosses midnight
+- **WHEN** a server uses a six-hour interval starting at 20:00 UTC
+- **THEN** its scheduled hours are 02:00, 08:00, 14:00 and 20:00 UTC
 
-Slots SHALL be used rather than time elapsed since the last run. Elapsed time
-drifts — a daily import completing a few minutes after midnight would fall
-later every day — and a user who asked for a daily import at midnight did not
-ask for one that walks around the clock.
+#### Scenario: A scan is missed
+- **WHEN** a server misses a scheduled scan or its import is interrupted
+- **THEN** it waits for the next scheduled hour, with no late catch-up
 
-A slot SHALL be recorded as completed only when its import finishes, so that a
-run interrupted part-way is retried at the next tick rather than counted as done.
-
-#### Scenario: A tick outside a slot does nothing
-- **WHEN** a tick fires at an hour that does not begin a slot for the configured
-  interval
-- **THEN** no import runs
-- **AND** nothing is reported as an error
-
-#### Scenario: A slot runs once
-- **WHEN** a slot's import has completed and another tick fires within the same
-  slot
-- **THEN** no second import runs
-
-#### Scenario: Daily means midnight
-- **WHEN** the interval is daily
-- **THEN** the import runs at midnight local time, as it did when the schedule
-  was a crontab entry
-
-#### Scenario: An interrupted run is retried
-- **WHEN** an import is interrupted before it finishes
-- **THEN** its slot is not recorded as completed
-- **AND** the next tick runs it
-
-### Requirement: A missed slot is caught up
-The system SHALL run an import at the first tick after a slot it missed, rather
-than waiting for the next slot.
-
-An install that was switched off, or whose host was rebooted, across its
-scheduled time has not had the import it was configured to have. Waiting a full
-interval to correct that is the behavior of a crontab, not an intention.
-
-Catch-up SHALL run at most one import, however many slots were missed. The
-import is a synchronisation with Plex, not a queue of work: running it once
-brings the library up to date, and running it five times would not.
-
-#### Scenario: Downtime across a slot
-- **WHEN** an install is not running at its scheduled time and starts afterwards
-- **THEN** an import runs at the first tick after it starts
-
-#### Scenario: Long downtime runs one import
-- **WHEN** an install has been off across several slots and starts again
-- **THEN** exactly one import runs
-
-#### Scenario: Catch-up does not repeat
-- **WHEN** a catch-up import has completed
-- **THEN** the following tick runs nothing further
+#### Scenario: A completed scan
+- **WHEN** the current UTC slot was already completed
+- **THEN** a duplicate tick does not start another import
 
 ### Requirement: A scheduled run does not overlap itself
 The system SHALL NOT start a scheduled import while one is already running.

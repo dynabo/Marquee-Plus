@@ -22,20 +22,27 @@ final class ImportResult
     /** @var array<string, int> */
     private array $byCategory = [];
 
+    public function __construct(private readonly ?ImportRun $run = null)
+    {
+    }
+
     public function recordImported(PosterCategory $category): void
     {
         $this->imported++;
+        $this->run?->progress($this);
         $this->byCategory[$category->value] = ($this->byCategory[$category->value] ?? 0) + 1;
     }
 
     public function recordFailed(): void
     {
         $this->failed++;
+        $this->run?->progress($this);
     }
 
     public function recordSkipped(): void
     {
         $this->skipped++;
+        $this->run?->progress($this);
     }
 
     public function recordLocked(): void

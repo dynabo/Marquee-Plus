@@ -13,6 +13,13 @@
         <p class="alert alert--{{ flash.type }}" role="alert">{{ tr(flash.message) }}</p>
     {% endif %}
 
+    <div data-import-state="{{ import_status.state }}" class="panel import-status" role="status" aria-live="polite"
+         {% if import_status.state == 'idle' %}hidden{% endif %}>
+        <strong data-import-title>{{ import_status.scheduled ? tr('Scheduled import') : tr('Manual import') }} · {{ import_status.started }}</strong>
+        <p data-import-message>{{ import_status.message }}</p>
+        <p class="stats" data-import-hint{% if import_status.state != 'running' %} hidden{% endif %}>{{ tr('Import in progress. You can close this window and return later.') }}</p>
+    </div>
+
     {% if error %}
         <p class="alert" role="alert">{{ tr(error) }}</p>
     {% elseif libraries is empty %}
@@ -133,13 +140,7 @@
             <button type="submit" class="btn btn--accent"
                     :aria-disabled="!ready || importing ? 'true' : 'false'">{{ tr('Import') }}</button>
 
-            <div class="overlay" x-show="importing" x-cloak style="display:none">
-                <div class="overlay__box">
-                    <div class="spinner"></div>
-                    <p><strong>{{ tr('Importing from Plex…') }}</strong></p>
-                    <p class="stats">{{ tr('This can take a while for large libraries. Please keep this page open.') }}</p>
-                </div>
-            </div>
+            <p class="stats" x-show="importing" x-cloak>{{ tr('Importing from Plex…') }}</p>
         </form>
         <p class="stats">{{ tr('Plex is the source of truth — importing overwrites any posters you’ve changed there.') }}</p>
     {% endif %}

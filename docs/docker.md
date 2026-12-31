@@ -63,7 +63,7 @@ s6-overlay (`ENTRYPOINT ["/init"]`) runs the services under
    applies `TZ` to the system clock and to PHP's `date.timezone` (PHP does not
    read `TZ` itself), and prints the startup banner.
 2. `init-marquee-config` creates the `/config` folders, gives them to `abc`, and
-   writes the hourly auto-import tick.
+   writes one hourly auto-import job per configured Plex server. Cron runs in UTC.
 3. `svc-php-fpm`, `svc-nginx` and `svc-cron` start and are restarted if they die.
 
 nginx's configuration (`docker/root/etc/nginx/`) and PHP's (`php.ini-production`
@@ -117,6 +117,11 @@ docker exec marquee-test su -s /bin/bash abc -c /app/auto-import.sh   # one tick
 Run the tick as `abc`, as cron does. Running it as root creates log files root
 owns, and the next tick as `abc` then cannot write them (until a restart
 re-owns `/config`).
+
+For a second server, check that the crontab also contains `0 * * * * /app/auto-import.sh 2`.
+Both profiles write their UTC timestamps, server names and outcomes to
+`/config/data/auto-import.log`. Check the status under **Import from Plex** on
+the selected server. During a long import, the other profile remains available.
 
 The tick is written unconditionally and `crond` always runs, whatever the
 auto-import settings say. That is the point of it, so a container started with

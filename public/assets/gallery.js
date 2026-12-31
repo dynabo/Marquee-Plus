@@ -20,6 +20,43 @@
         return window.fetch(path, options);
     }
 
+    // A single short poll follows the active server, even after the tray closes.
+    var importTimer;
+    function showImportStatus(status) {
+        var box = document.querySelector('[data-import-state]');
+        if (!box) { return; }
+        box.hidden = status.state === 'idle';
+        box.dataset.importState = status.state;
+        box.querySelector('[data-import-title]').textContent =
+            translate(status.scheduled ? 'Scheduled import' : 'Manual import') + ' · ' + status.started;
+        box.querySelector('[data-import-message]').textContent = status.message;
+        box.querySelector('[data-import-hint]').hidden = status.state !== 'running';
+    }
+
+    function followImport() {
+        clearTimeout(importTimer);
+        importTimer = setTimeout(function poll() {
+            fetch('/plex/import/status', {cache: 'no-store', credentials: 'same-origin'})
+                .then(function (r) {
+                    if (!r.ok || r.redirected) { throw new Error('status'); }
+                    return r.json();
+                })
+                .then(function (status) {
+                    showImportStatus(status);
+                    if (status.state === 'running') {
+                        importTimer = setTimeout(poll, 3000);
+                        return;
+                    }
+                    dispatch('gallery:refresh', {});
+                    dispatch('gallery:toast', {text: status.message});
+                })
+                .catch(function () {
+                    dispatch('gallery:toast', {text: translate('Reopen Import to check progress.')});
+                });
+        }, 1500);
+    }
+    if (document.querySelector('[data-import-state="running"]')) { followImport(); }
+
     // A copy requires explicit consent, either for one offer or for the
     // selected series rows and the destination named in the review.
     function offerCopy(category, filename, approvedDestination) {
@@ -1487,6 +1524,7 @@
                     this.importLoading = true;
                     this._loadTray('/plex', 'importBody')
                         .then(function (target) {
+                            if (target.querySelector('[data-import-state="running"]')) { followImport(); }
                             var form = target.querySelector('form[action$="/plex/import"]');
                             if (form) {
                                 self._importForm = form;
@@ -1593,8 +1631,26 @@
                         headers: withCsrf({ 'X-Requested-With': 'fetch' }),
                         credentials: 'same-origin',
                     })
-                        .then(function (r) { return r.text(); })
+                        .then(function (r) {
+                            if (r.status === 202 || r.status === 409) {
+                                return r.json().then(function (status) {
+                                    showImportStatus(status);
+                                    followImport();
+                                    if (r.status === 202) {
+                                        self._rewindImportForm();
+                                        self.notify(translate('Import in progress. You can close this window and return later.'));
+                                    } else {
+                                        if (data) { data.importing = false; }
+                                        self.notify(translate('An import is already running on this server.'));
+                                    }
+                                    return null;
+                                });
+                            }
+                            if (!r.ok) { throw new Error('import'); }
+                            return r.text();
+                        })
                         .then(function (html) {
+                            if (html === null) { return; }
                             var doc = new DOMParser().parseFromString(html, 'text/html');
                             var alert = doc.querySelector('.alert');
                             // The tray stays open; the form goes back to step one

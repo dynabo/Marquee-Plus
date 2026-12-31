@@ -124,7 +124,7 @@ final class AuthenticationTest extends AppTestCase
 
         /** @var AutoImportService $autoImport */
         $autoImport = $container->get(AutoImportService::class);
-        $result = $autoImport->run();
+        $result = $autoImport->run(new \DateTimeImmutable('today midnight UTC'));
 
         // Not null: null is what "Plex is not configured" returns, which is
         // exactly the failure a cleared token would produce.

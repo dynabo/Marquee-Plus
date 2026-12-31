@@ -38,6 +38,35 @@ final class HttpPlexClientTest extends TestCase
         return new HttpPlexClient($guzzle, $config, new LibraryExclusions($excluded));
     }
 
+    public function testStreamingFetchesTheNextPageOnlyWhenNeeded(): void
+    {
+        $handler = new MockHandler([
+            new Response(200, [], '<MediaContainer offset="0" totalSize="2"><Video ratingKey="1" title="First"/></MediaContainer>'),
+            new Response(200, [], '<MediaContainer offset="1" totalSize="2"><Video ratingKey="2" title="Next"/></MediaContainer>'),
+        ]);
+        $client = new HttpPlexClient(
+            new Client(['handler' => HandlerStack::create($handler)]),
+            new PlexConfig('http://plex:32400', 'token', 10, 60),
+            new LibraryExclusions([]),
+        );
+        $keys = [];
+        foreach ($client->streamItems(new PlexLibrary('5', 'Movies', 'movie')) as $item) {
+            $request = $handler->getLastRequest();
+            self::assertNotNull($request);
+            self::assertStringContainsString('X-Plex-Container-Start=' . count($keys), $request->getUri()->getQuery());
+            $keys[] = $item->ratingKey;
+        }
+        self::assertSame(['1', '2'], $keys);
+    }
+
+    public function testRepeatedPageCannotLoopOrDuplicateAnImport(): void
+    {
+        $page = new Response(200, [], '<MediaContainer offset="0" totalSize="2"><Directory ratingKey="1" title="A"/></MediaContainer>');
+        $client = $this->client([$page, $page]);
+        $this->expectException(PlexException::class);
+        iterator_to_array($client->streamItems(new PlexLibrary('3', 'TV', 'show')));
+    }
+
     public function testListsMovieAndShowLibrariesOnly(): void
     {
         $xml = '<MediaContainer>'

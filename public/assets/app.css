@@ -817,6 +817,22 @@ html.is-desktop-locked { overflow: hidden; }
     padding: 28px;
 }
 
+.import-status {
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    border-inline-start: 3px solid var(--panel-accent);
+    color: var(--panel-ink, var(--ink));
+    font-variant-numeric: tabular-nums;
+}
+
+.import-status[data-import-state="failed"] {
+    border-inline-start-color: #ea9885;
+}
+
+.import-status p {
+    margin: 6px 0 0;
+}
+
 .panel--narrow {
     max-width: 380px;
     margin: 8vh auto 0;

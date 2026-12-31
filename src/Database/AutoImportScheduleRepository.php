@@ -15,8 +15,7 @@ use App\Support\Scalar;
  * anyone already working on it".
  *
  * The slot is recorded on completion, never on start. A run killed part-way
- * therefore leaves its slot outstanding and is retried at the next tick, which
- * is the behaviour wanted: a half-finished import is not an import.
+ * therefore leaves its slot outstanding until the next scheduled time.
  */
 final class AutoImportScheduleRepository
 {

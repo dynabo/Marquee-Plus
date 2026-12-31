@@ -94,9 +94,9 @@
             {% for hour in 0..23 %}
                 {% set hours = hours|merge([{value:hour, label:'%02d:00'|format(hour)}]) %}
             {% endfor %}
-            {{ form.select('auto_import_hour', tr('Scan hour (') ~ import_timezone ~ ')', values.auto_import_hour,
+            {{ form.select('auto_import_hour', tr('Scan hour (UTC)'), values.auto_import_hour,
                            hours, errors.auto_import_hour|default(null),
-                           tr('For shorter intervals, scans repeat around this hour. For example, 02:00 every 6 hours also runs at 08:00, 14:00 and 20:00.')) }}
+                           tr('Missed scans are skipped. Every 6 hours from 02:00 also runs at 08:00, 14:00 and 20:00.')) }}
 
             {% set auto_import_types %}
                 {{ form.checkbox('auto_import_movies', tr('Movies'), values.auto_import_movies) }}

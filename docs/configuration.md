@@ -108,7 +108,7 @@ seeded — see [the README](../README.md#connecting-to-plex).
 | Variable | Description | Default |
 | --- | --- | --- |
 | `AUTO_IMPORT_ENABLED` | Enable the scheduled background import | `false` |
-| `AUTO_IMPORT_HOUR` | Local scan hour (0–23, container TZ). Shorter intervals repeat around this hour. | `0` |
+| `AUTO_IMPORT_HOUR` | UTC scan hour (0–23), independent of the container time zone. Shorter intervals repeat around this hour. | `0` |
 | `AUTO_IMPORT_SCHEDULE` | How often to run: `1h`, `3h`, `6h`, `12h`, `24h` | `24h` |
 | `AUTO_IMPORT_MOVIES` | Include Movies | `false` |
 | `AUTO_IMPORT_SHOWS` | Include TV Shows | `false` |

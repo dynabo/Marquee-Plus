@@ -46,18 +46,39 @@ final class ImportService
      * @param bool                $force       re-download even when the poster is unchanged in Plex
      * @param ImportLock          $lock        what to do to each item's poster lock in Plex
      */
-    public function import(array $sectionKeys, array $mediaTypes, bool $force = false, ImportLock $lock = ImportLock::None): ImportResult
-    {
+    public function import(
+        array $sectionKeys,
+        array $mediaTypes,
+        bool $force = false,
+        ImportLock $lock = ImportLock::None,
+        ?ImportRun $run = null,
+    ): ImportResult {
+        $selected = array_filter(
+            $this->plex->libraries(),
+            static fn (PlexLibrary $library): bool => in_array($library->key, $sectionKeys, true),
+        );
+
+        return $this->importLibraries(array_values($selected), $mediaTypes, $force, $lock, $run);
+    }
+
+    /**
+     * @param list<PlexLibrary>   $libraries Libraries returned by PlexClient::libraries() after exclusions
+     * @param list<PlexMediaType> $mediaTypes
+     */
+    public function importLibraries(
+        array $libraries,
+        array $mediaTypes,
+        bool $force,
+        ImportLock $lock,
+        ?ImportRun $run,
+    ): ImportResult {
         if ($lock !== ImportLock::None && $this->writer === null) {
             throw new LogicException('An import cannot lock or unlock posters without a Plex poster writer.');
         }
 
-        $result = new ImportResult();
+        $result = new ImportResult($run);
 
-        foreach ($this->plex->libraries() as $library) {
-            if (!in_array($library->key, $sectionKeys, true)) {
-                continue;
-            }
+        foreach ($libraries as $library) {
             $this->libraries->sync($library);
             $this->importLibrary($library, $mediaTypes, $result, $force, $lock);
         }
@@ -76,13 +97,13 @@ final class ImportService
             // Read once for the whole library rather than per movie: the answer
             // is a property of the collections, not of any one film.
             $collectionsOf = $this->collectionMembership($library);
-            foreach ($this->plex->items($library) as $movie) {
+            foreach ($this->plex->streamItems($library) as $movie) {
                 $this->importItem($movie, $result, $force, $lock, $collectionsOf->setsFor($movie->ratingKey));
             }
         }
 
         if ($library->isShow() && ($wants(PlexMediaType::Show) || $wants(PlexMediaType::Season))) {
-            foreach ($this->plex->items($library) as $show) {
+            foreach ($this->plex->streamItems($library) as $show) {
                 if ($wants(PlexMediaType::Show)) {
                     // A show is its own set, so its seasons and it agree.
                     $this->importItem($show, $result, $force, $lock, [$show->ratingKey]);
