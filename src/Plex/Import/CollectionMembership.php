@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Plex\Import;
 
+use App\Database\PlexItemRecord;
+
 /**
  * Which collections each movie in a library belongs to, and whether that answer
  * can be trusted to be complete.
@@ -31,7 +33,7 @@ namespace App\Plex\Import;
 final class CollectionMembership
 {
     /**
-     * @param array<string, list<string>> $byMovie   collection rating keys, keyed
+     * @param array<string, string> $byMovie   collection rating keys, keyed
      *                                               by the movie's rating key
      * @param bool                        $complete  whether every collection in
      *                                               the library was listed
@@ -43,7 +45,7 @@ final class CollectionMembership
     }
 
     /**
-     * @param array<string, list<string>> $byMovie
+     * @param array<string, string> $byMovie
      */
     public static function complete(array $byMovie): self
     {
@@ -55,7 +57,7 @@ final class CollectionMembership
      * still worth recording — a film it found in a collection is in one — but it
      * may not be used to conclude that a film is in none.
      *
-     * @param array<string, list<string>> $byMovie
+     * @param array<string, string> $byMovie
      */
     public static function partial(array $byMovie): self
     {
@@ -73,10 +75,8 @@ final class CollectionMembership
      */
     public function setsFor(string $ratingKey): ?array
     {
-        $sets = $this->byMovie[$ratingKey] ?? [];
-
-        if ($sets !== []) {
-            return $sets;
+        if (isset($this->byMovie[$ratingKey])) {
+            return PlexItemRecord::splitSetKeys($this->byMovie[$ratingKey]);
         }
 
         return $this->complete ? [] : null;

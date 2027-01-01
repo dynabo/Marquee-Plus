@@ -171,7 +171,7 @@ final class PlexItemRepository
         $stmt->execute($parameters);
 
         $records = [];
-        foreach ($stmt->fetchAll() as $row) {
+        foreach ($stmt as $row) {
             if (is_array($row)) {
                 $records[] = PlexItemRecord::fromRow($row);
             }
@@ -222,6 +222,7 @@ final class PlexItemRepository
         );
         $stmt->execute([':category' => $category]);
 
+        $buffer = null;
         $facts = [];
         // Avoid keeping a second copy of the entire category while building the index.
         foreach ($stmt as $row) {
@@ -234,7 +235,7 @@ final class PlexItemRepository
                 Scalar::intOrNull($row['year'] ?? null),
                 Scalar::intOrNull($row['season_number'] ?? null),
                 Scalar::string($row['parent_title'] ?? null),
-                PlexItemRecord::splitSetKeys(Scalar::string($row['set_keys'] ?? null)),
+                StoredSetKeys::store(Scalar::string($row['set_keys'] ?? null), $buffer),
                 Scalar::int($row['added_at'] ?? null),
                 Scalar::string($row['rating_key'] ?? null),
                 Scalar::stringOrNull($row['tmdb_id'] ?? null),
@@ -406,7 +407,7 @@ final class PlexItemRepository
         $stmt = $this->database->pdo()->query('SELECT * FROM plex_items ORDER BY title');
 
         $records = [];
-        foreach ($stmt !== false ? $stmt->fetchAll() : [] as $row) {
+        foreach ($stmt !== false ? $stmt : [] as $row) {
             if (is_array($row)) {
                 $records[] = PlexItemRecord::fromRow($row);
             }

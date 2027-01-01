@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Poster;
 
+use App\Database\PlexItemRecord;
+use App\Database\StoredSetKeys;
+
 /**
  * What import recorded about the Plex item behind one poster.
  *
@@ -39,9 +42,19 @@ final class PosterFacts
         return self::$none ??= new self(mapped: false);
     }
 
-    /**
-     * @param list<string> $setKeys
-     */
+    // Keep the database representation until a card actually needs the list.
+    // Caching the expanded arrays would retain millions of strings on large servers.
+    /** @var list<string> */
+    public array $setKeys {
+        get => PlexItemRecord::splitSetKeys((string) $this->memberships);
+    }
+
+    public function belongsTo(string $setKey): bool
+    {
+        return $setKey !== '' && !str_contains($setKey, ',')
+            && str_contains(',' . $this->memberships . ',', ',' . $setKey . ',');
+    }
+
     private function __construct(
         /** Whether a Plex mapping exists for this poster at all. */
         public readonly bool $mapped = false,
@@ -54,7 +67,7 @@ final class PosterFacts
         /** The title Related posters searches for. Empty where none is known. */
         public readonly string $relatedTitle = '',
         /** The sets this poster belongs to, as Plex rating keys. */
-        public readonly array $setKeys = [],
+        private readonly string|StoredSetKeys $memberships = '',
         /** The Plex "added at" timestamp. Null where none was recorded. */
         public readonly ?int $addedAt = null,
         /** The Plex rating key. Empty where the poster has no mapping. */
@@ -72,14 +85,14 @@ final class PosterFacts
      * without a database — the same reason it was resolved outside the old
      * per-column read it replaces.
      *
-     * @param list<string> $setKeys
+     * @param list<string>|string|StoredSetKeys $setKeys
      */
     public static function fromRecorded(
         string $title,
         ?int $year,
         ?int $seasonNumber,
         string $parentTitle,
-        array $setKeys,
+        array|string|StoredSetKeys $setKeys,
         int $addedAt,
         string $ratingKey = '',
         ?string $tmdbId = null,
@@ -92,7 +105,7 @@ final class PosterFacts
             year: $year,
             seasonNumber: $seasonNumber,
             relatedTitle: RelatedTitle::forRecord($title, $parentTitle, $seasonNumber),
-            setKeys: $setKeys,
+            memberships: is_array($setKeys) ? PlexItemRecord::joinSetKeys($setKeys) : $setKeys,
             // Zero means "Plex told us nothing", not "the epoch". The date sort
             // falls back to the file's own modification time for these.
             addedAt: $addedAt > 0 ? $addedAt : null,

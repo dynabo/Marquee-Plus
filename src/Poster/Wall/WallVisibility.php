@@ -93,10 +93,11 @@ final class WallVisibility
      *
      * @param array<string, PosterFacts> $movies every movie's facts, which decide
      *                                           what a collection offers
+     * @param list<Poster> $page
      */
-    public function actions(PosterFactsIndex $facts, array $movies): WallActions
+    public function actions(PosterFactsIndex $facts, array $movies, array $page): WallActions
     {
-        return new WallActions($this->store->titles(), $facts, $movies);
+        return new WallActions($this->store->titles(), $facts, $movies, $page);
     }
 
     /**

@@ -183,7 +183,13 @@ final class ImportService
             $this->items->rememberSetName($collection->ratingKey, $collection->title);
             try {
                 foreach ($this->plex->collectionChildren($collection) as $member) {
-                    $membership[$member->ratingKey][] = $collection->ratingKey;
+                    // Keep the same compact representation as the SQLite column.
+                    // Expand only the movie currently being imported.
+                    if (isset($membership[$member->ratingKey])) {
+                        $membership[$member->ratingKey] .= ',' . $collection->ratingKey;
+                    } else {
+                        $membership[$member->ratingKey] = $collection->ratingKey;
+                    }
                 }
             } catch (Throwable $e) {
                 // Swallowing this silently was a mistake worth naming: a server

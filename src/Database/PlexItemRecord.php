@@ -11,6 +11,14 @@ use App\Support\Scalar;
  */
 final class PlexItemRecord
 {
+    private readonly string $memberships;
+
+    /** @var list<string> */
+    public array $setKeys {
+        get => self::splitSetKeys($this->memberships);
+    }
+
+    /** @param list<string>|string $setKeys */
     public function __construct(
         public readonly string $ratingKey,
         public readonly string $mediaType,
@@ -26,9 +34,9 @@ final class PlexItemRecord
         public readonly ?int $seasonNumber = null,
         public readonly ?string $tmdbId = null,
         public readonly string $parentTitle = '',
-        /** @var list<string> */
-        public readonly array $setKeys = [],
+        array|string $setKeys = [],
     ) {
+        $this->memberships = is_array($setKeys) ? self::joinSetKeys($setKeys) : $setKeys;
     }
 
     /**
@@ -58,8 +66,13 @@ final class PlexItemRecord
             return [];
         }
 
+        $keys = explode(',', $stored);
+        if (!in_array('', $keys, true)) {
+            return $keys;
+        }
+
         return array_values(array_filter(
-            explode(',', $stored),
+            $keys,
             static fn (string $key): bool => $key !== '',
         ));
     }
@@ -84,7 +97,7 @@ final class PlexItemRecord
             seasonNumber: Scalar::intOrNull($row['season_number'] ?? null),
             tmdbId: Scalar::stringOrNull($row['tmdb_id'] ?? null),
             parentTitle: Scalar::string($row['parent_title'] ?? null),
-            setKeys: self::splitSetKeys(Scalar::string($row['set_keys'] ?? null)),
+            setKeys: Scalar::string($row['set_keys'] ?? null),
         );
     }
 }

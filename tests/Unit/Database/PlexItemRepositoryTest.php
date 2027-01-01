@@ -49,6 +49,42 @@ final class PlexItemRepositoryTest extends TestCase
         self::assertNull($this->repository()->findByRatingKey('999'));
     }
 
+    public function testLargeOverlappingCollectionsStayCompactAndCanBeReadInAnyOrder(): void
+    {
+        $database = new Database(':memory:');
+        $repo = new PlexItemRepository($database);
+        $common = array_map('strval', range(100000, 100149));
+        $pdo = $database->pdo();
+        $pdo->beginTransaction();
+        // More than 8 MiB of memberships. Expanding every row at once would
+        // allocate over a million strings before rendering the first page.
+        for ($i = 1; $i <= 8200; ++$i) {
+            $repo->upsert(new PlexItemRecord(
+                (string) $i,
+                'movie',
+                'movies',
+                'Films',
+                'Title',
+                "$i.jpg",
+                1,
+                setKeys: [...$common, (string) $i],
+            ));
+        }
+        $pdo->commit();
+        $start = memory_get_usage();
+        $facts = $repo->factsForCategory('movies');
+        self::assertLessThan(24 * 1024 * 1024, memory_get_usage() - $start);
+        self::assertCount(8200, $facts);
+        foreach (['8200', '12', '123', '1', '8200'] as $key) {
+            $movie = $facts[$key . '.jpg'];
+            self::assertTrue($movie->belongsTo($key));
+            self::assertTrue($movie->belongsTo('100149'));
+            self::assertFalse($movie->belongsTo('10014'));
+            self::assertFalse($movie->belongsTo('100000,100001'));
+            self::assertSame([...$common, $key], $movie->setKeys);
+        }
+    }
+
     public function testRoundTripsYearAndSeasonNumber(): void
     {
         $repo = $this->repository();

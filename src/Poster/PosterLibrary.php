@@ -206,7 +206,7 @@ final class PosterLibrary
         // poster.
         return array_values(array_filter(
             $posters,
-            static fn (Poster $poster): bool => in_array($setKey, $facts->for($poster)->setKeys, true),
+            static fn (Poster $poster): bool => $facts->for($poster)->belongsTo($setKey),
         ));
     }
 

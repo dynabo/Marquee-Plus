@@ -186,7 +186,7 @@ final class GalleryController
             'flash' => $this->flash->pull(),
             'plex_configured' => $plexConfigured,
             'facts' => $facts,
-            'wall_actions' => $this->wallVisibility->actions($facts, $movies),
+            'wall_actions' => $this->wallVisibility->actions($facts, $movies, $result->items),
             'set_key' => $setKey,
             // Carried on the links this view renders, so a set survives a tab
             // change and a sort press with its origin intact.

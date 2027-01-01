@@ -25,17 +25,36 @@ final class WallActions
 
     /**
      * @param array<string, PosterFacts> $movies
+     * @param list<Poster> $page
      */
     public function __construct(
         private readonly HiddenTitles $hidden,
         private readonly PosterFactsIndex $facts,
         array $movies,
+        array $page,
     ) {
+        $pending = [];
+        foreach ($page as $poster) {
+            if ($poster->category === PosterCategory::Collections && $facts->for($poster)->mapped) {
+                $pending[$facts->for($poster)->ratingKey] = true;
+            }
+        }
+
+        // Only visible collection cards need an aggregate. A single visible
+        // movie settles its collection. Keep no expanded membership list.
         $collections = [];
         foreach ($movies as $movie) {
+            if ($pending === []) {
+                break;
+            }
             $isHidden = $this->hidden->contains(PlexMediaType::Movie, $movie->ratingKey, $movie->tmdbId);
             foreach ($movie->setKeys as $key) {
-                $collections[$key] = ($collections[$key] ?? true) && $isHidden;
+                if (isset($pending[$key])) {
+                    $collections[$key] = $isHidden;
+                    if (!$isHidden) {
+                        unset($pending[$key]);
+                    }
+                }
             }
         }
 
