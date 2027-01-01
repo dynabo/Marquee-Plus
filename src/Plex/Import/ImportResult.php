@@ -23,6 +23,11 @@ final class ImportResult
     /** @var array<string, int> */
     private array $byCategory = [];
 
+    /** @var array<string,int> */
+    private array $failedByCategory = [];
+    /** @var array<string,int> */
+    private array $skippedByCategory = [];
+
     public function __construct(private readonly ?ImportRun $run = null)
     {
     }
@@ -37,6 +42,8 @@ final class ImportResult
     public function recordFailed(PlexItem $item, string $reason): void
     {
         $this->failed++;
+        $category = $item->mediaType->category()->value;
+        $this->failedByCategory[$category] = ($this->failedByCategory[$category] ?? 0) + 1;
         $this->run?->detail($item, $reason);
         $this->run?->progress($this);
     }
@@ -44,6 +51,8 @@ final class ImportResult
     public function recordSkipped(PlexItem $item): void
     {
         $this->skipped++;
+        $category = $item->mediaType->category()->value;
+        $this->skippedByCategory[$category] = ($this->skippedByCategory[$category] ?? 0) + 1;
         $this->run?->detail($item, null);
         $this->run?->progress($this);
     }
@@ -106,6 +115,16 @@ final class ImportResult
     public function countFor(PosterCategory $category): int
     {
         return $this->byCategory[$category->value] ?? 0;
+    }
+
+    public function failuresFor(PosterCategory $category): int
+    {
+        return $this->failedByCategory[$category->value] ?? 0;
+    }
+
+    public function skippedFor(PosterCategory $category): int
+    {
+        return $this->skippedByCategory[$category->value] ?? 0;
     }
 
     public function summary(): string

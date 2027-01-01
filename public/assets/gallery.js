@@ -21,7 +21,8 @@
     }
 
     // A single short poll follows the active server, even after the tray closes.
-    var importTimer;
+    var importTimer, importPoll = 0;
+    var activeImport = '[data-import-state="running"], [data-import-state="paused"]';
     function showImportStatus(status) {
         var box = document.querySelector('[data-import-state]');
         if (!box) { return; }
@@ -39,20 +40,71 @@
             return {
                 id: '', kind: '', failed: 0, skipped: 0, rows: [], page: 1, size: 0,
                 loading: false, legacy: false, error: false, sequence: 0,
+                progress: {}, state: '', manual: false, pending: '', confirming: false, sending: false, controlError: false,
                 init: function () {
-                    var data = this.$el.dataset;
-                    this.reset({id: data.run, failed: data.failed, skipped: data.skipped,
-                        state: this.$el.closest('[data-import-state]').dataset.importState});
+                    this.reset(JSON.parse(this.$el.dataset.status));
                 },
                 reset: function (status) {
-                    this.sequence++;
-                    this.id = status.id;
-                    this.kind = '';
-                    this.rows = [];
-                    this.loading = this.error = false;
+                    if (this.id !== status.id) {
+                        this.sequence++;
+                        this.id = status.id;
+                        this.kind = '';
+                        this.rows = [];
+                        this.loading = this.error = this.controlError = false;
+                        this.size = 0;
+                    }
+                    this.state = status.state;
+                    this.manual = !!status.progress && !status.scheduled;
+                    this.progress = status.progress || {};
+                    this.pending = status.pending || '';
+                    if (!this.active || this.pending) { this.confirming = false; }
                     this.legacy = !this.id && status.state === 'failed';
-                    this.failed = status.state === 'running' ? 0 : Number(status.failed || 0);
-                    this.skipped = status.state === 'running' ? 0 : Number(status.skipped || 0);
+                    this.failed = Number(status.failed || 0);
+                    this.skipped = Number(status.skipped || 0);
+                    // An open report keeps its page and scroll position as new rows arrive.
+                    if (this.kind && this.size && !this.loading && !this.error && this.rows.length < this.size &&
+                        (this.page - 1) * this.size + this.rows.length < this[this.kind]) {
+                        this.loadPage(this.page, true);
+                    }
+                },
+                get active() {
+                    return this.manual && (this.state === 'running' || this.state === 'paused');
+                },
+                get current() {
+                    var p = this.progress;
+                    var labels = {movie: 'Movies', show: 'TV Shows', season: 'TV Seasons', collection: 'Collections'};
+                    var label = p.phase === 'collections' ? translate('Reading collection membership') :
+                        p.phase === 'discovery' ? translate('Counting posters') : translate(labels[p.type] || 'Manual import');
+                    if (p.position) { label += ' ' + p.position + ' / ' + (p.phase === 'collections' ? p.collections : p.total); }
+                    return [label, p.library, p.title].filter(Boolean).join(' · ');
+                },
+                categoryCount: function (type) {
+                    var c = (this.progress.categories || {})[type];
+                    if (!c) { return ''; }
+                    if (this.progress.total == null) { return c.total; }
+                    return (c.imported + c.failed + c.skipped) + ' / ' + c.total +
+                        ' · ' + translate('Imported') + ' ' + c.imported +
+                        ' · ' + translate('Unchanged') + ' ' + c.skipped +
+                        ' · ' + translate('Failures') + ' ' + c.failed;
+                },
+                control: function (action) {
+                    if (this.sending || !this.active || this.pending) { return; }
+                    var self = this;
+                    this.sending = true;
+                    this.controlError = this.confirming = false;
+                    fetch('/plex/import/control', {
+                        method: 'POST', credentials: 'same-origin', headers: withCsrf({Accept: 'application/json'}),
+                        body: new URLSearchParams({id: this.id, action: action}),
+                    }).then(function (r) {
+                        if ((!r.ok && r.status !== 409) || r.redirected) { throw new Error('control'); }
+                        return r.json();
+                    }).then(function (status) {
+                        showImportStatus(status);
+                        followImport();
+                    }).catch(function () {
+                        self.controlError = true;
+                        followImport();
+                    }).finally(function () { self.sending = false; });
                 },
                 get pages() {
                     return this.size ? Math.ceil((this.kind === 'failed' ? this.failed : this.skipped) / this.size) : 0;
@@ -64,7 +116,7 @@
                     this.rows = [];
                     if (this.kind) { this.loadPage(1); }
                 },
-                loadPage: function (page) {
+                loadPage: function (page, refresh) {
                     var self = this;
                     var request = ++this.sequence;
                     this.loading = true;
@@ -80,7 +132,7 @@
                             self.rows = report.items;
                             self.size = report.size;
                             self.page = page;
-                            self.$refs.reportList.scrollTop = 0;
+                            if (!refresh) { self.$refs.reportList.scrollTop = 0; }
                         })
                         .catch(function () {
                             if (request === self.sequence) { self.rows = []; self.error = true; }
@@ -92,6 +144,7 @@
     });
 
     function followImport() {
+        var generation = ++importPoll;
         clearTimeout(importTimer);
         importTimer = setTimeout(function poll() {
             fetch('/plex/import/status', {cache: 'no-store', credentials: 'same-origin'})
@@ -100,20 +153,25 @@
                     return r.json();
                 })
                 .then(function (status) {
+                    if (generation !== importPoll) { return; }
                     showImportStatus(status);
-                    if (status.state === 'running') {
-                        importTimer = setTimeout(poll, 3000);
+                    if (status.state === 'running' || status.state === 'paused') {
+                        importTimer = setTimeout(poll, status.scheduled ? 3000 : 1000);
                         return;
                     }
                     dispatch('gallery:refresh', {});
-                    dispatch('gallery:toast', {text: status.message});
+                    if (!document.querySelector('[data-import-state]')) {
+                        dispatch('gallery:toast', {text: status.message});
+                    }
                 })
                 .catch(function () {
+                    if (generation !== importPoll) { return; }
                     dispatch('gallery:toast', {text: translate('Reopen Import to check progress.')});
+                    importTimer = setTimeout(poll, 5000);
                 });
-        }, 1500);
+        }, 450);
     }
-    if (document.querySelector('[data-import-state="running"]')) { followImport(); }
+    if (document.querySelector(activeImport)) { followImport(); }
 
     // A copy requires explicit consent, either for one offer or for the
     // selected series rows and the destination named in the review.
@@ -1582,7 +1640,7 @@
                     this.importLoading = true;
                     this._loadTray('/plex', 'importBody')
                         .then(function (target) {
-                            if (target.querySelector('[data-import-state="running"]')) { followImport(); }
+                            if (target.querySelector(activeImport)) { followImport(); }
                             var form = target.querySelector('form[action$="/plex/import"]');
                             if (form) {
                                 self._importForm = form;
@@ -1696,7 +1754,9 @@
                                     followImport();
                                     if (r.status === 202) {
                                         self._rewindImportForm();
-                                        self.notify(translate('Import in progress. You can close this window and return later.'));
+                                        if (!self.importOpen) {
+                                            self.notify(translate('Import in progress. You can close this window and return later.'));
+                                        }
                                     } else {
                                         if (data) { data.importing = false; }
                                         self.notify(translate('An import is already running on this server.'));

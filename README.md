@@ -169,10 +169,17 @@ by [tvtime.dev](https://tvtime.dev).
   it needs no restart. Each server runs independently, on the hour in UTC.
   A missed scan waits until the next scheduled time. The existing media type
   selections and library exclusions apply separately to each server.
-- **Large manual imports** run in the background in Docker. Close the import
-  panel or browser and reopen **Import from Plex** to see progress and the
-  last result. Only one import runs per server at a time. If the container
-  stops during an import, start another import to pick up remaining posters.
+- **Manual imports** run in the background in Docker. Marquee counts the selected
+  posters first, then shows the current title, processed and remaining totals,
+  and separate counts for imports, unchanged posters and failures. Movie imports
+  also show progress while reading collection membership. Open the failure or
+  unchanged list during the import or afterwards, until the next run on that server.
+- **Pause, resume or cancel** a manual import from **Import from Plex**, even
+  after closing the browser. The current operation finishes first. Cancelling
+  keeps completed changes. A paused import occupies that server’s import slot,
+  so scheduled scans on it are skipped. The other server remains independent.
+  After a container restart, start a new import with re-downloading disabled
+  to skip unchanged posters.
 - **Library exclusions:** hide chosen Plex libraries from Marquee and from every
   import. You select them from a list, so there are no names to mistype.
 - **Orphan detection:** find and remove posters whose media is gone from Plex, or

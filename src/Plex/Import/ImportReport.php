@@ -66,7 +66,7 @@ final class ImportReport
     }
 
     /** @return list<array<string,string>>|null */
-    public static function read(string $path, string $id, string $kind, int $page, Translator $translator): ?array
+    public static function read(string $path, string $id, string $kind, int $page, Translator $translator, int $published): ?array
     {
         if (!in_array($kind, ['failed', 'skipped'], true) || $page < 1 || $id === '') {
             return null;
@@ -83,7 +83,7 @@ final class ImportReport
             }
             $rows = [];
             $offset = ($page - 1) * self::PAGE_SIZE;
-            for ($i = 0; count($rows) < self::PAGE_SIZE && ($line = fgets($file)) !== false; $i++) {
+            for ($i = 0; $i < $published && count($rows) < self::PAGE_SIZE && ($line = fgets($file)) !== false; $i++) {
                 if ($i < $offset) {
                     continue;
                 }

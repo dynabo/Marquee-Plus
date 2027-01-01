@@ -75,6 +75,7 @@ function registerRoutes(App $app): void
     $app->get('/plex', [PlexImportController::class, 'show']);
     $app->get('/plex/import/status', [PlexImportController::class, 'status']);
     $app->get('/plex/import/details', [PlexImportController::class, 'details']);
+    $app->post('/plex/import/control', [PlexImportController::class, 'control']);
     $app->post('/plex/import', [PlexImportController::class, 'run']);
 
     // Signing in to Plex, which is how Marquee is entered. The first two are

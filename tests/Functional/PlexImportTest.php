@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Auth\CsrfMiddleware;
+use App\Plex\Import\ImportCancelled;
+use App\Plex\Import\ImportResult;
+use App\Plex\Import\ImportRun;
 use App\Plex\Import\ImportService;
 use App\Plex\PlexClient;
 use App\Plex\PlexItem;
@@ -177,6 +180,133 @@ final class PlexImportTest extends AppTestCase
             fn (string $f): bool => is_file($this->postersDir . '/movies/' . $f),
         );
         self::assertCount(1, $files);
+    }
+
+    public function testManualProgressCountsSelectedPostersAcrossLibrariesAndKeepsLockErrorsSeparate(): void
+    {
+        foreach (['tv-shows', 'tv-seasons', 'collections'] as $dir) {
+            mkdir($this->postersDir . '/' . $dir);
+        }
+        $film = new PlexItem('10', PlexMediaType::Movie, 'Film', 2025, '/film', 'Films');
+        $show = new PlexItem('20', PlexMediaType::Show, 'Show', 2024, '/show', 'Shows');
+        $special = new PlexItem('21', PlexMediaType::Season, 'Specials', 2024, '/special', 'Shows', 'Show', seasonNumber: 0);
+        $season = new PlexItem('22', PlexMediaType::Season, 'Season 1', 2024, '/one', 'Shows', 'Show', seasonNumber: 1);
+        $collection = new PlexItem('30', PlexMediaType::Collection, 'Set', null, '/set', 'Films');
+        $fake = new FakePlexClient(
+            [new PlexLibrary('1', 'Films', 'movie'), new PlexLibrary('2', 'Shows', 'show')],
+            ['1' => [$film], '2' => [$show]],
+            ['20' => [$special, $season]],
+            ['1' => [$collection]],
+            failingKeys: ['22'],
+            membersByCollection: ['30' => [$film]],
+        );
+        $writer = new FakePlexPosterWriter();
+        $writer->refuse = ['30'];
+        $app = $this->makeSignedInApp(
+            ['POSTERS_DIR' => $this->postersDir, 'DATA_DIR' => $this->dataDir],
+            [PlexClient::class => static fn (): PlexClient => $fake, PlexPosterWriter::class => static fn (): PlexPosterWriter => $writer],
+        );
+        $this->postForm($app, '/plex/import', ['sections' => ['1'], 'types' => ['movie']]);
+        $this->postForm($app, '/plex/import', [
+            'sections' => ['1', '2'], 'types' => ['movie', 'show', 'season', 'collection'], 'lock' => 'lock',
+        ]);
+        $status = json_decode((string) $this->get($app, '/plex/import/status')->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($status);
+        self::assertSame(1, $status['skipped']);
+        self::assertSame(1, $status['failed']);
+        $progress = $status['progress'];
+        self::assertIsArray($progress);
+        self::assertSame(5, $progress['total']);
+        self::assertSame(5, $progress['processed']);
+        self::assertSame(3, $progress['imported']);
+        self::assertSame(3, $progress['locked']);
+        self::assertSame(1, $progress['lockFailed']);
+        self::assertSame('', $progress['title']);
+        self::assertSame([
+            'movie' => ['total' => 1, 'imported' => 0, 'failed' => 0, 'skipped' => 1],
+            'collection' => ['total' => 1, 'imported' => 1, 'failed' => 0, 'skipped' => 0],
+            'show' => ['total' => 1, 'imported' => 1, 'failed' => 0, 'skipped' => 0],
+            'season' => ['total' => 2, 'imported' => 1, 'failed' => 1, 'skipped' => 0],
+        ], $progress['categories']);
+    }
+
+    public function testLiveReportAndPartialCountsSurviveCancellation(): void
+    {
+        $app = $this->makeSignedInApp(['POSTERS_DIR' => $this->postersDir, 'DATA_DIR' => $this->dataDir]);
+        $container = $app->getContainer();
+        self::assertNotNull($container);
+        $run = $container->get(ImportRun::class);
+        self::assertInstanceOf(ImportRun::class, $run);
+        self::assertTrue($run->start(false));
+        $id = $run->status()['id'];
+        $result = new ImportResult($run);
+        $first = new PlexItem('1', PlexMediaType::Movie, 'Missing', null, null, 'Films');
+        $second = new PlexItem('2', PlexMediaType::Show, 'Next', null, '/private-url', 'TV');
+        $run->found($first);
+        $run->found($second);
+        $run->beginProcessing();
+        $run->checking('Films', 'Saga', 1, 4);
+        $checking = $run->status()['progress'];
+        self::assertNotNull($checking);
+        self::assertSame('collections', $checking['phase']);
+        self::assertSame(4, $checking['collections']);
+        self::assertSame(0, $checking['processed']);
+        $run->processing($first);
+        $result->recordFailed($first, 'No poster');
+        $run->processed($first, $result);
+        $run->processing($second);
+        $active = $run->status()['progress'];
+        self::assertNotNull($active);
+        self::assertSame(2, $active['position']);
+        self::assertSame(1, $active['processed']);
+        self::assertSame('Next', $active['title']);
+        self::assertStringNotContainsString('/private-url', (string) $this->get($app, '/plex/import/status')->getBody());
+        $path = '/plex/import/details?kind=failed&id=' . $id;
+        self::assertStringContainsString('Missing', (string) $this->get($app, $path)->getBody());
+        $run->cancelled();
+        $cancelled = $run->status();
+        self::assertSame('cancelled', $cancelled['state']);
+        self::assertSame(1, $cancelled['failed']);
+        self::assertNotNull($cancelled['progress']);
+        self::assertSame(1, $cancelled['progress']['processed']);
+        self::assertSame(2, $cancelled['progress']['total']);
+        self::assertStringContainsString('Missing', (string) $this->get($app, $path)->getBody());
+    }
+
+    public function testControlsRequireTheCurrentManualRunAndCancellationDoesNotCountAsFailure(): void
+    {
+        $app = $this->makeSignedInApp(['POSTERS_DIR' => $this->postersDir, 'DATA_DIR' => $this->dataDir]);
+        $container = $app->getContainer();
+        self::assertNotNull($container);
+        $run = $container->get(ImportRun::class);
+        self::assertInstanceOf(ImportRun::class, $run);
+        self::assertTrue($run->start(false));
+        $id = $run->status()['id'];
+        $path = '/plex/import/control';
+        $pause = ['id' => $id, 'action' => 'pause'];
+        self::assertSame(403, $this->postFormWithoutToken($app, $path, $pause)->getStatusCode());
+        self::assertSame(409, $this->postForm($app, $path, ['id' => $id, 'action' => 'resume'])->getStatusCode());
+        self::assertSame(202, $this->postForm($app, $path, $pause)->getStatusCode());
+        self::assertSame('pause', $run->status()['pending']);
+        self::assertSame(202, $this->postForm($app, $path, ['id' => $id, 'action' => 'cancel'])->getStatusCode());
+        self::assertSame('cancel', $run->status()['pending']);
+        self::assertFalse($run->control($id, 'pause'));
+        try {
+            $run->discover('Films');
+            self::fail('Cancellation should stop discovery.');
+        } catch (ImportCancelled) {
+            $run->cancelled();
+        }
+        self::assertSame('cancelled', $run->status()['state']);
+        self::assertSame(0, $run->status()['failed']);
+        self::assertSame(409, $this->postForm($app, $path, $pause)->getStatusCode());
+        self::assertTrue($run->start(false));
+        self::assertSame(409, $this->postForm($app, $path, $pause)->getStatusCode());
+        $run->finish('Done');
+        self::assertTrue($run->start(true));
+        self::assertFalse($run->control($run->status()['id'], 'cancel'));
+        self::assertNull($run->status()['progress']);
+        $run->finish('Done');
     }
 
     public function testImportDetailsSeparateFailuresFromUnchangedPostersAndExpireOnNextRun(): void

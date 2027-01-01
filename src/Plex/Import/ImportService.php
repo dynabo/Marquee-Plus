@@ -82,9 +82,41 @@ final class ImportService
 
         $result = new ImportResult($run);
 
-        foreach ($libraries as $library) {
+        $manual = $run?->isManual() ? $run : null;
+        $plan = $manual ? new ManualImportPlan() : null;
+        foreach ($libraries as $index => $library) {
+            $manual?->discover($library->title);
             $this->libraries->sync($library);
-            $this->importLibrary($library, $mediaTypes, $result, $force, $lock);
+            // Scheduled runs keep streaming directly from Plex.
+            $membership = !$manual && $library->isMovie() && in_array(PlexMediaType::Movie, $mediaTypes, true)
+                ? $this->collectionMembership($library) : null;
+            foreach ($this->libraryItems($library, $mediaTypes, $manual) as [$item, $set]) {
+                if ($plan && $manual) {
+                    $plan->add($index, $item, $set);
+                    $manual->found($item);
+                } else {
+                    $this->importItem($item, $result, $force, $lock, $set === null ? $membership?->setsFor($item->ratingKey) : [$set]);
+                }
+            }
+        }
+
+        if ($manual && $plan) {
+            $manual->beginProcessing();
+            $previous = null;
+            $membership = null;
+            foreach ($plan->items() as [$index, $item, $set]) {
+                if ($index !== $previous) {
+                    $membership = null;
+                    $previous = $index;
+                    if ($item->mediaType === PlexMediaType::Movie) {
+                        $manual->checking($item->libraryTitle);
+                        $membership = $this->collectionMembership($libraries[$index], $manual);
+                    }
+                }
+                $manual->processing($item);
+                $this->importItem($item, $result, $force, $lock, $set === null ? $membership?->setsFor($item->ratingKey) : [$set]);
+                $manual->processed($item, $result);
+            }
         }
 
         return $result;
@@ -92,17 +124,15 @@ final class ImportService
 
     /**
      * @param list<PlexMediaType> $mediaTypes
+     * @return iterable<array{PlexItem,?string}> Item and its set key, or null for movie membership lookup.
      */
-    private function importLibrary(PlexLibrary $library, array $mediaTypes, ImportResult $result, bool $force, ImportLock $lock): void
+    private function libraryItems(PlexLibrary $library, array $mediaTypes, ?ImportRun $manual): iterable
     {
         $wants = static fn (PlexMediaType $type): bool => in_array($type, $mediaTypes, true);
 
         if ($library->isMovie() && $wants(PlexMediaType::Movie)) {
-            // Read once for the whole library rather than per movie: the answer
-            // is a property of the collections, not of any one film.
-            $collectionsOf = $this->collectionMembership($library);
             foreach ($this->plex->streamItems($library) as $movie) {
-                $this->importItem($movie, $result, $force, $lock, $collectionsOf->setsFor($movie->ratingKey));
+                yield [$movie, null];
             }
         }
 
@@ -110,7 +140,7 @@ final class ImportService
             foreach ($this->plex->streamItems($library) as $show) {
                 if ($wants(PlexMediaType::Show)) {
                     // A show is its own set, so its seasons and it agree.
-                    $this->importItem($show, $result, $force, $lock, [$show->ratingKey]);
+                    yield [$show, $show->ratingKey];
                 }
                 if ($wants(PlexMediaType::Season)) {
                     // The show names the set its seasons point at, so its own
@@ -123,18 +153,20 @@ final class ImportService
                     // imported. The title is already in hand; this costs no
                     // request.
                     $this->items->rememberSetName($show->ratingKey, $show->title);
+                    $manual?->discover($library->title, $show->title);
                     foreach ($this->plex->seasons($show) as $season) {
-                        $this->importItem($season, $result, $force, $lock, [$show->ratingKey]);
+                        yield [$season, $show->ratingKey];
                     }
                 }
             }
         }
 
         if ($wants(PlexMediaType::Collection)) {
+            $manual?->discover($library->title);
             foreach ($this->plex->collections($library) as $collection) {
                 // As with a show: the collection is its own set, which is the
                 // same key its films record below.
-                $this->importItem($collection, $result, $force, $lock, [$collection->ratingKey]);
+                yield [$collection, $collection->ratingKey];
             }
         }
     }
@@ -167,11 +199,13 @@ final class ImportService
      * collection", and a film's recorded sets are left alone. Without that
      * distinction one failed request would take every film out of every set.
      */
-    private function collectionMembership(PlexLibrary $library): CollectionMembership
+    private function collectionMembership(PlexLibrary $library, ?ImportRun $manual = null): CollectionMembership
     {
         $membership = [];
         $complete = true;
-        foreach ($this->plex->collections($library) as $collection) {
+        $collections = $this->plex->collections($library);
+        foreach ($collections as $index => $collection) {
+            $manual?->checking($library->title, $collection->title, $index + 1, count($collections));
             // Same reason as the show above: the collection names the set its
             // films point at, so its poster belongs in that set even on a
             // movies-only import that never reaches the collection branch.

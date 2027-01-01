@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Config\LibraryExclusions;
+use App\Plex\Import\ImportCancelled;
 use App\Plex\Import\ImportLock;
 use App\Plex\Import\ImportReport;
 use App\Plex\Import\ImportRun;
@@ -112,6 +113,8 @@ final class PlexImportController
             try {
                 $result = $this->import->import($sections, $types, $force, $lock, $this->run);
                 $this->run->finish($result->summary(), $result->failed() > 0);
+            } catch (ImportCancelled) {
+                $this->run->cancelled();
             } catch (Throwable $e) {
                 $this->logger->error('Manual Plex import failed.', ['exception' => $e]);
                 $this->run->finish($e instanceof PlexException ? $this->plexMessage->for($e) : 'Import failed. Please try again.', true);
@@ -144,6 +147,14 @@ final class PlexImportController
         $response->getBody()->write(json_encode($this->run->status(), JSON_THROW_ON_ERROR));
 
         return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');
+    }
+
+    public function control(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $body = (array) $request->getParsedBody();
+        $accepted = $this->run->control(Scalar::string($body['id'] ?? null), Scalar::string($body['action'] ?? null));
+
+        return $this->status($request, $response)->withStatus($accepted ? 202 : 409);
     }
 
     public function details(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface

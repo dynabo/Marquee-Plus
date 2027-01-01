@@ -833,6 +833,60 @@ html.is-desktop-locked { overflow: hidden; }
     margin: 6px 0 0;
 }
 
+/* Only one job may run on this profile. Keep the form mounted for the next run. */
+.import-status:is([data-import-state="running"], [data-import-state="paused"]) ~ form[action$="/plex/import"],
+.import-status:is([data-import-state="running"], [data-import-state="paused"]) ~ form[action$="/plex/import"] + .stats {
+    display: none;
+}
+
+.import-live__current {
+    overflow-wrap: anywhere;
+    color: var(--panel-accent);
+}
+
+.import-live__meter {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-top: 14px;
+}
+
+.import-live progress {
+    display: block;
+    accent-color: var(--panel-accent);
+    width: 100%;
+    height: 12px;
+    margin: 6px 0;
+}
+
+.import-live__counts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    margin: 12px 0;
+    padding: 10px 0;
+    text-align: center;
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+}
+
+.import-live__counts > div + div {
+    border-inline-start: 1px solid var(--border);
+}
+
+.import-live__counts dd {
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin: 4px 0 0;
+}
+
+.import-live__error {
+    color: #ea9885;
+}
+
 .import-report__actions {
     display: flex;
     flex-wrap: wrap;

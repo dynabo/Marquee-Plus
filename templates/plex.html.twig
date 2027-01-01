@@ -19,7 +19,52 @@
         <p data-import-message role="status" aria-live="polite">{{ import_status.message }}</p>
         <p class="stats" data-import-hint{% if import_status.state != 'running' %} hidden{% endif %}>{{ tr('Import in progress. You can close this window and return later.') }}</p>
         <div x-data="importDetails" @import-status.window="reset($event.detail)" x-cloak
-             data-run="{{ import_status.id }}" data-failed="{{ import_status.failed }}" data-skipped="{{ import_status.skipped }}">
+             data-status="{{ import_status|json_encode|e('html_attr') }}">
+            <div class="import-live" x-show="manual">
+                <p class="import-live__current" x-show="active" x-text="current"></p>
+                <div class="import-live__meter">
+                    <strong x-show="progress.total == null">{{ tr('Posters found') }} · <span x-text="progress.found"></span></strong>
+                    <strong x-show="progress.total != null">{{ tr('Processed') }} · <span x-text="progress.processed + ' / ' + progress.total"></span></strong>
+                    <span x-show="progress.total != null">{{ tr('Remaining') }} · <span x-text="progress.total - progress.processed"></span></span>
+                </div>
+                <progress value="0" x-show="progress.total > 0" :max="progress.total || 1" :value="progress.processed || 0"
+                          aria-label="{{ tr('Processed') }}"></progress>
+                <dl class="import-live__counts" x-show="progress.total != null">
+                    <div><dt>{{ tr('Imported') }}</dt><dd x-text="progress.imported"></dd></div>
+                    <div><dt>{{ tr('Unchanged') }}</dt><dd x-text="skipped"></dd></div>
+                    <div><dt>{{ tr('Failures') }}</dt><dd x-text="failed" :class="failed && 'import-live__error'"></dd></div>
+                </dl>
+                <div class="stats" x-show="Object.keys(progress.categories || {}).length > 1">
+                    {% for type in mediaTypes %}
+                        <p x-show="progress.categories?.{{ type.value }}">{{ tr(type.label) }} · <span x-text="categoryCount('{{ type.value }}')"></span></p>
+                    {% endfor %}
+                </div>
+                <div class="stats" x-show="active || state === 'cancelled'">
+                    <span x-show="progress.locked">{{ tr('Locked in Plex') }} · <span x-text="progress.locked"></span></span>
+                    <span x-show="progress.unlocked">{{ tr('Unlocked in Plex') }} · <span x-text="progress.unlocked"></span></span>
+                    <span x-show="progress.lockFailed">{{ tr('Lock failures') }} · <span x-text="progress.lockFailed"></span></span>
+                    <span x-show="progress.unlockFailed">{{ tr('Unlock failures') }} · <span x-text="progress.unlockFailed"></span></span>
+                </div>
+                <div x-show="active">
+                    <p class="stats" role="status" x-show="pending">{{ tr('The request will take effect after the current operation.') }}</p>
+                    <p class="import-live__error" role="alert" x-show="controlError">{{ tr('Could not send the request. Check the import status and try again.') }}</p>
+                    <div class="import-report__actions" x-show="!confirming">
+                        <button class="btn btn--small btn--accent" type="button" :disabled="sending || !!pending"
+                                x-show="state === 'running'" @click="control('pause')">{{ tr('Pause') }}</button>
+                        <button class="btn btn--small btn--accent" type="button" :disabled="sending || !!pending"
+                                x-show="state === 'paused'" @click="control('resume')">{{ tr('Resume') }}</button>
+                        <button class="btn btn--small btn--danger" type="button" :disabled="sending || !!pending"
+                                @click="confirming = true">{{ tr('Cancel import') }}</button>
+                    </div>
+                    <div x-show="confirming">
+                        <p>{{ tr('Stop this import? Posters and lock changes already applied will be kept.') }}</p>
+                        <div class="import-report__actions">
+                            <button class="btn btn--small" type="button" @click="confirming = false">{{ tr('Go back') }}</button>
+                            <button class="btn btn--small btn--danger" type="button" @click="control('cancel')">{{ tr('Confirm cancellation') }}</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <p class="stats" x-show="legacy">{{ tr('This older import has no saved details. Run a normal import to check again.') }}</p>
             <p class="stats" x-show="skipped">{{ tr('Unchanged posters are already on disk and Plex reports the same artwork version. No download was needed.') }}</p>
             <div class="import-report__actions" x-show="failed || skipped">

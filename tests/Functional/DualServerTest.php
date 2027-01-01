@@ -96,6 +96,13 @@ final class DualServerTest extends AppTestCase
         $another = buildContainer(server: $primary)->get(ImportRun::class);
         self::assertInstanceOf(ImportRun::class, $another);
         self::assertFalse($another->start(true));
+        $second = buildContainer(server: $primary->other())->get(ImportRun::class);
+        self::assertInstanceOf(ImportRun::class, $second);
+        self::assertTrue($second->start(false));
+        self::assertFalse($second->control($first->status()['id'], 'cancel'));
+        self::assertTrue($another->control($first->status()['id'], 'pause'));
+        self::assertSame('', $second->status()['pending']);
+        $second->finish('Done');
 
         $settings = buildContainer(server: $primary->other())->get(SettingsStore::class);
         self::assertInstanceOf(SettingsStore::class, $settings);
