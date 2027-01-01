@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Config\LibraryExclusions;
 use App\Plex\Import\ImportLock;
+use App\Plex\Import\ImportReport;
 use App\Plex\Import\ImportRun;
 use App\Plex\Import\ImportService;
 use App\Plex\PlexClient;
@@ -14,6 +15,7 @@ use App\Plex\PlexFailureMessage;
 use App\Plex\PlexMediaType;
 use App\Support\Flash;
 use App\Support\LastCategory;
+use App\Support\Scalar;
 use App\Support\Session\SessionInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -142,6 +144,23 @@ final class PlexImportController
         $response->getBody()->write(json_encode($this->run->status(), JSON_THROW_ON_ERROR));
 
         return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');
+    }
+
+    public function details(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $params = $request->getQueryParams();
+        $rows = $this->run->details(
+            Scalar::string($params['id'] ?? null),
+            Scalar::string($params['kind'] ?? null),
+            Scalar::int($params['page'] ?? 1),
+        );
+        $response = $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');
+        if ($rows === null || $rows === []) {
+            return $response->withStatus(404);
+        }
+        $response->getBody()->write(json_encode(['items' => $rows, 'size' => ImportReport::PAGE_SIZE], JSON_THROW_ON_ERROR));
+
+        return $response;
     }
 
     /**

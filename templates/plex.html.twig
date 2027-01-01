@@ -13,11 +13,43 @@
         <p class="alert alert--{{ flash.type }}" role="alert">{{ tr(flash.message) }}</p>
     {% endif %}
 
-    <div data-import-state="{{ import_status.state }}" class="panel import-status" role="status" aria-live="polite"
+    <div data-import-state="{{ import_status.state }}" class="panel import-status"
          {% if import_status.state == 'idle' %}hidden{% endif %}>
         <strong data-import-title>{{ import_status.scheduled ? tr('Scheduled import') : tr('Manual import') }} · {{ import_status.started }}</strong>
-        <p data-import-message>{{ import_status.message }}</p>
+        <p data-import-message role="status" aria-live="polite">{{ import_status.message }}</p>
         <p class="stats" data-import-hint{% if import_status.state != 'running' %} hidden{% endif %}>{{ tr('Import in progress. You can close this window and return later.') }}</p>
+        <div x-data="importDetails" @import-status.window="reset($event.detail)" x-cloak
+             data-run="{{ import_status.id }}" data-failed="{{ import_status.failed }}" data-skipped="{{ import_status.skipped }}">
+            <p class="stats" x-show="legacy">{{ tr('This older import has no saved details. Run a normal import to check again.') }}</p>
+            <p class="stats" x-show="skipped">{{ tr('Unchanged posters are already on disk and Plex reports the same artwork version. No download was needed.') }}</p>
+            <div class="import-report__actions" x-show="failed || skipped">
+                <button class="btn btn--small" type="button" x-show="failed" :aria-expanded="kind === 'failed'"
+                        :class="kind === 'failed' && 'btn--accent'"
+                        aria-controls="import-report" @click="toggle('failed')">{{ tr('View failures') }} (<span x-text="failed"></span>)</button>
+                <button class="btn btn--small" type="button" x-show="skipped" :aria-expanded="kind === 'skipped'"
+                        :class="kind === 'skipped' && 'btn--accent'"
+                        aria-controls="import-report" @click="toggle('skipped')">{{ tr('View unchanged posters') }} (<span x-text="skipped"></span>)</button>
+            </div>
+            <div id="import-report" x-show="kind" :aria-busy="loading">
+                <p class="stats" x-show="loading" role="status">{{ tr('Loading…') }}</p>
+                <p x-show="error" role="alert">{{ tr('Details unavailable. Reopen Import to see the latest report.') }}</p>
+                <ol class="import-report__list" tabindex="0" x-ref="reportList" :start="(page - 1) * size + 1">
+                    <template x-for="(row, index) in rows" :key="index">
+                        <li>
+                            <strong x-text="row.title + (row.year ? ' (' + row.year + ')' : '')"></strong>
+                            <small x-text="row.type + ' · ' + row.library + ' · Plex #' + row.key"></small>
+                            <span x-show="row.reason" x-text="row.reason"></span>
+                        </li>
+                    </template>
+                </ol>
+                <div class="import-report__actions" x-show="pages > 1 && !error">
+                    <button class="btn btn--small" type="button" :disabled="loading || page <= 1" @click="loadPage(page - 1)">{{ tr('Previous page') }}</button>
+                    <span role="status" x-text="page + ' / ' + pages"></span>
+                    <button class="btn btn--small" type="button" :disabled="loading || page >= pages" @click="loadPage(page + 1)">{{ tr('Next page') }}</button>
+                </div>
+                <p class="stats" x-show="kind === 'failed'">{{ tr('After fixing the issue, import the same libraries again with re-downloading unchanged posters turned off.') }}</p>
+            </div>
+        </div>
     </div>
 
     {% if error %}

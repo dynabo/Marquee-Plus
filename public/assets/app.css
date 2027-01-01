@@ -833,6 +833,39 @@ html.is-desktop-locked { overflow: hidden; }
     margin: 6px 0 0;
 }
 
+.import-report__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.import-report__list {
+    max-height: min(40vh, 360px);
+    overflow: auto;
+    scrollbar-color: var(--panel-accent) var(--surface);
+    overscroll-behavior: contain;
+    padding-inline-start: 3em;
+    margin: 10px 0 0;
+    overflow-wrap: anywhere;
+}
+
+.import-report__list li {
+    border-top: 1px solid var(--border);
+    padding: 10px 8px 10px 0;
+}
+
+.import-report__list small {
+    display: block;
+    color: var(--panel-muted);
+    margin: 3px 0;
+}
+
+.import-report__list li::marker {
+    color: var(--panel-accent);
+}
+
 .panel--narrow {
     max-width: 380px;
     margin: 8vh auto 0;
@@ -1990,6 +2023,7 @@ h1 {
    lower edge, and the bar, which casts nothing, looked like it was casting one.
    Depth arrives on hover instead, where it means something. */
 .card__frame {
+    display: block;
     position: relative;
     aspect-ratio: 2 / 3;
     background: var(--surface);

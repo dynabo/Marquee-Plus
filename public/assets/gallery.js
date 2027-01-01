@@ -31,7 +31,65 @@
             translate(status.scheduled ? 'Scheduled import' : 'Manual import') + ' · ' + status.started;
         box.querySelector('[data-import-message]').textContent = status.message;
         box.querySelector('[data-import-hint]').hidden = status.state !== 'running';
+        dispatch('import-status', status);
     }
+
+    document.addEventListener('alpine:init', function () {
+        window.Alpine.data('importDetails', function () {
+            return {
+                id: '', kind: '', failed: 0, skipped: 0, rows: [], page: 1, size: 0,
+                loading: false, legacy: false, error: false, sequence: 0,
+                init: function () {
+                    var data = this.$el.dataset;
+                    this.reset({id: data.run, failed: data.failed, skipped: data.skipped,
+                        state: this.$el.closest('[data-import-state]').dataset.importState});
+                },
+                reset: function (status) {
+                    this.sequence++;
+                    this.id = status.id;
+                    this.kind = '';
+                    this.rows = [];
+                    this.loading = this.error = false;
+                    this.legacy = !this.id && status.state === 'failed';
+                    this.failed = status.state === 'running' ? 0 : Number(status.failed || 0);
+                    this.skipped = status.state === 'running' ? 0 : Number(status.skipped || 0);
+                },
+                get pages() {
+                    return this.size ? Math.ceil((this.kind === 'failed' ? this.failed : this.skipped) / this.size) : 0;
+                },
+                toggle: function (kind) {
+                    this.sequence++;
+                    this.kind = this.kind === kind ? '' : kind;
+                    this.size = 0;
+                    this.rows = [];
+                    if (this.kind) { this.loadPage(1); }
+                },
+                loadPage: function (page) {
+                    var self = this;
+                    var request = ++this.sequence;
+                    this.loading = true;
+                    this.error = false;
+                    var query = new URLSearchParams({id: this.id, kind: this.kind, page: page});
+                    fetch('/plex/import/details?' + query, {cache: 'no-store', credentials: 'same-origin'})
+                        .then(function (r) {
+                            if (!r.ok || r.redirected) { throw new Error('details'); }
+                            return r.json();
+                        })
+                        .then(function (report) {
+                            if (request !== self.sequence) { return; }
+                            self.rows = report.items;
+                            self.size = report.size;
+                            self.page = page;
+                            self.$refs.reportList.scrollTop = 0;
+                        })
+                        .catch(function () {
+                            if (request === self.sequence) { self.rows = []; self.error = true; }
+                        })
+                        .finally(function () { if (request === self.sequence) { self.loading = false; } });
+                },
+            };
+        });
+    });
 
     function followImport() {
         clearTimeout(importTimer);
@@ -1653,6 +1711,9 @@
                             if (html === null) { return; }
                             var doc = new DOMParser().parseFromString(html, 'text/html');
                             var alert = doc.querySelector('.alert');
+                            var status = doc.querySelector('[data-import-state]');
+                            var current = document.querySelector('[data-import-state]');
+                            if (status && current) { current.replaceWith(status); }
                             // The tray stays open; the form goes back to step one
                             // so the next import starts from a clean choice.
                             self._rewindImportForm();

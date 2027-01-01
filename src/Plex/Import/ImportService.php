@@ -8,13 +8,17 @@ use App\Database\PlexItemRecord;
 use App\Database\PlexItemRepository;
 use App\Database\PlexLibraryRepository;
 use App\Plex\PlexClient;
+use App\Plex\PlexException;
+use App\Plex\PlexFailure;
 use App\Plex\PlexItem;
 use App\Plex\PlexLibrary;
 use App\Plex\PlexMediaType;
 use App\Plex\PlexPosterWriter;
 use App\Poster\PosterCategory;
 use App\Poster\PosterStorage;
+use GuzzleHttp\Exception\RequestException;
 use LogicException;
+use PDOException;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -240,7 +244,7 @@ final class ImportService
                 // downloaded — this is where a poster locked in Plex lands, and
                 // the only chance to correct one.
                 $this->reconcileFacts($existing, $item, $this->renamedToMatch($existing, $item, $category), $setKeys);
-                $result->recordSkipped();
+                $result->recordSkipped($item);
                 if ($lock->appliesToSkipped()) {
                     $this->applyLock($item, $lock, $result);
                 }
@@ -250,7 +254,10 @@ final class ImportService
 
             try {
                 $bytes = $this->plex->downloadPoster($item);
-            } catch (Throwable) {
+                if (@getimagesizefromstring($bytes) === false) {
+                    throw PlexException::unexpectedResponse();
+                }
+            } catch (Throwable $e) {
                 // An item's identity comes from the library listing, not from
                 // its artwork: the corrected title, year and id are already in
                 // hand and cost nothing to record. Failing to fetch a poster is
@@ -267,12 +274,18 @@ final class ImportService
                 if ($existing !== null) {
                     $this->reconcileFacts($existing, $item, $this->renamedToMatch($existing, $item, $category), $setKeys);
                 }
-                $result->recordFailed();
+                $result->recordFailed($item, $this->downloadFailure($item, $e));
 
                 return;
             }
 
-            $temp = $this->writeTempFile($bytes);
+            try {
+                $temp = $this->writeTempFile($bytes);
+            } catch (Throwable) {
+                $result->recordFailed($item, 'Temporary file write failed. Check free space and permissions.');
+
+                return;
+            }
             try {
                 if ($existing !== null) {
                     // Write through the name the mapping still holds, and rename
@@ -288,6 +301,10 @@ final class ImportService
                 } else {
                     $filename = $this->storage->store($category, $this->deriveFilename($item, $bytes), $temp);
                 }
+            } catch (Throwable) {
+                $result->recordFailed($item, 'Could not save the poster. Check disk space and write access to the posters folder.');
+
+                return;
             } finally {
                 if (is_file($temp)) {
                     @unlink($temp);
@@ -316,9 +333,38 @@ final class ImportService
             if ($lock->appliesToDownloaded()) {
                 $this->applyLock($item, $lock, $result);
             }
-        } catch (Throwable) {
-            $result->recordFailed();
+        } catch (Throwable $e) {
+            $result->recordFailed($item, $e instanceof PDOException
+                ? 'Could not read or update the local database. Check storage and permissions.'
+                : 'Could not process the local poster or its metadata.');
         }
+    }
+
+    /** Only report known facts. Raw exceptions may contain a private Plex URL. */
+    private function downloadFailure(PlexItem $item, Throwable $error): string
+    {
+        if ($item->thumb === null || $item->thumb === '') {
+            return 'Plex lists no poster for this item. Choose a poster in Plex.';
+        }
+        if (!$error instanceof PlexException) {
+            return 'Poster download failed. Try again later.';
+        }
+        $previous = $error->getPrevious();
+        if ($previous instanceof RequestException && ($response = $previous->getResponse()) !== null) {
+            $status = $response->getStatusCode();
+            return match ($status) {
+                401, 403 => 'Plex denied access. Check the connected account.',
+                404 => 'Plex could not find this poster (HTTP 404). Check the artwork in Plex.',
+                429 => 'Plex received too many requests (HTTP 429). Try again later.',
+                default => 'Plex could not deliver the poster. (HTTP ' . $status . ')',
+            };
+        }
+        return match ($error->reason) {
+            PlexFailure::ItemMissing => 'Plex could not find this poster. Check the artwork in Plex.',
+            PlexFailure::AuthRejected, PlexFailure::NotConfigured => 'Plex denied access. Check the connected account.',
+            PlexFailure::ConnectionFailed => 'Plex did not respond successfully. Check the connection and try again.',
+            PlexFailure::UnexpectedResponse => 'Plex returned an empty or unreadable image. Choose a different poster in Plex.',
+        };
     }
 
     /**
@@ -555,7 +601,10 @@ final class ImportService
         if ($temp === false) {
             throw new \RuntimeException('Could not create a temporary file for the import.');
         }
-        file_put_contents($temp, $bytes);
+        if (file_put_contents($temp, $bytes) !== strlen($bytes)) {
+            @unlink($temp);
+            throw new \RuntimeException('Incomplete temporary poster file.');
+        }
 
         return $temp;
     }

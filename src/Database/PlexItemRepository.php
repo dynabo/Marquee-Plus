@@ -223,7 +223,8 @@ final class PlexItemRepository
         $stmt->execute([':category' => $category]);
 
         $facts = [];
-        foreach ($stmt->fetchAll() as $row) {
+        // Avoid keeping a second copy of the entire category while building the index.
+        foreach ($stmt as $row) {
             if (!is_array($row) || !isset($row['filename'])) {
                 continue;
             }

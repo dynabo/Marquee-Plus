@@ -76,6 +76,27 @@ final class GalleryTest extends AppTestCase
         self::assertSame(404, $this->get($this->app(), '/library/books')->getStatusCode());
     }
 
+    public function testUnavailableIndexLeavesLocalPostersAccessibleWithoutEditingControls(): void
+    {
+        $this->writePoster('Local.png');
+        $path = $this->postersDir . '/unavailable.sqlite';
+        file_put_contents($path, 'unreadable index');
+        $app = $this->makeSignedInApp(
+            ['POSTERS_DIR' => $this->postersDir, 'UI_LANGUAGE' => 'fr'],
+            [Database::class => new Database($path)],
+        );
+        $gallery = $this->get($app, '/library/all');
+        $html = (string) $gallery->getBody();
+        self::assertSame(200, $gallery->getStatusCode());
+        self::assertStringContainsString('Galerie en lecture seule', $html);
+        self::assertStringContainsString('/posters/movies/Local.png', $html);
+        self::assertStringNotContainsString('data-action="change"', $html);
+        self::assertStringNotContainsString('/library/movies/delete', $html);
+        self::assertStringNotContainsString('unavailable.sqlite', $html);
+        self::assertSame('unreadable index', file_get_contents($path));
+        self::assertSame(200, $this->get($app, '/posters/movies/Local.png')->getStatusCode());
+    }
+
     /**
      * Every overlay's x-transition attributes must survive into the rendered
      * page, because nothing else notices if they do not.

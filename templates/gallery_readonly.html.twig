@@ -1,0 +1,38 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}{{ tr('Read-only gallery') }} · {{ site_title }}{% endblock %}
+
+{% block content %}
+    <div id="results">
+        <div class="panel" role="alert">
+            <strong>{{ tr('Read-only gallery') }}</strong>
+            <p>{{ database_error ? tr('The local database is unavailable.') : tr('The full gallery could not load.') }}
+               {{ tr('Showing local files without filters. Check the container logs before importing again.') }}</p>
+            <a class="btn btn--accent" href="{{ server_path }}/library/{{ view.value }}">{{ tr('Reload gallery') }}</a>
+        </div>
+        <nav class="tabs">
+            {% for tab in tabs %}
+                <a class="tab{{ tab.active ? ' tab--active' : '' }}" href="{{ server_path }}/library/{{ tab.value }}">{{ tr(tab.label) }}</a>
+            {% endfor %}
+        </nav>
+        <div class="grid">
+            {% for poster in result.items %}
+                <figure class="card">
+                    <a class="card__frame" href="{{ server_path }}{{ poster.url }}">
+                        <img class="card__image" src="{{ server_path }}{{ poster.url }}" alt="{{ poster.title }}" loading="lazy">
+                    </a>
+                    <figcaption class="card__caption">{{ poster.title }}</figcaption>
+                </figure>
+            {% endfor %}
+        </div>
+        <nav class="pagination" aria-label="{{ tr('Gallery pages') }}">
+            {% if result.hasPrevious %}
+                <a class="btn" href="{{ server_path }}/library/{{ view.value }}?page={{ result.page - 1 }}">{{ tr('Previous page') }}</a>
+            {% endif %}
+            {{ result.page }} / {{ result.totalPages }}
+            {% if result.hasNext %}
+                <a class="btn" href="{{ server_path }}/library/{{ view.value }}?page={{ result.page + 1 }}">{{ tr('Next page') }}</a>
+            {% endif %}
+        </nav>
+    </div>
+{% endblock %}

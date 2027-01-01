@@ -68,7 +68,7 @@ final class SettingsForm
     public const SITE_TITLE_MAX_LENGTH = 60;
 
     public const PER_PAGE_MIN = PosterConfig::MINIMUM_PER_PAGE;
-    public const PER_PAGE_MAX = 200;
+    public const PER_PAGE_MAX = PosterConfig::MAXIMUM_PER_PAGE;
 
     /**
      * Megabytes, not bytes. One megabyte is stricter than

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Plex\Import;
 
+use App\Plex\PlexItem;
 use App\Poster\PosterCategory;
 
 /**
@@ -33,15 +34,17 @@ final class ImportResult
         $this->byCategory[$category->value] = ($this->byCategory[$category->value] ?? 0) + 1;
     }
 
-    public function recordFailed(): void
+    public function recordFailed(PlexItem $item, string $reason): void
     {
         $this->failed++;
+        $this->run?->detail($item, $reason);
         $this->run?->progress($this);
     }
 
-    public function recordSkipped(): void
+    public function recordSkipped(PlexItem $item): void
     {
         $this->skipped++;
+        $this->run?->detail($item, null);
         $this->run?->progress($this);
     }
 

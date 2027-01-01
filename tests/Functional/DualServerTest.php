@@ -149,6 +149,32 @@ final class DualServerTest extends AppTestCase
         self::assertSame('complete', $next->status()['state']);
     }
 
+    public function testScheduledFailuresAreVisibleOnlyOnTheImportingServer(): void
+    {
+        $profile = ServerProfile::primary()->other();
+        $mock = new MockHandler([
+            new Response(200, [], '<MediaContainer><Directory key="2" type="show" title="TV"/></MediaContainer>'),
+            new Response(200, [], '<MediaContainer><Directory ratingKey="35" title="Series on server two"/></MediaContainer>'),
+        ]);
+        $container = buildContainer([ClientInterface::class => new Client(['handler' => HandlerStack::create($mock)])], $profile);
+        $settings = $container->get(SettingsStore::class);
+        self::assertInstanceOf(SettingsStore::class, $settings);
+        $settings->setMany(['auto_import_enabled' => true, 'auto_import_shows' => true, 'auto_import_hour' => 10]);
+        $auto = $container->get(AutoImportService::class);
+        $run = $container->get(ImportRun::class);
+        self::assertInstanceOf(AutoImportService::class, $auto);
+        self::assertInstanceOf(ImportRun::class, $run);
+        self::assertSame(1, $auto->run(new DateTimeImmutable('2026-07-14 10:00 UTC'), $run)?->failed());
+        $status = $run->status();
+        self::assertTrue($status['scheduled']);
+        $path = '/plex/import/details?kind=failed&id=' . $status['id'];
+        $factory = new ServerRequestFactory();
+        self::assertSame(404, handleRequest($factory->createServerRequest('GET', $path))->getStatusCode());
+        $report = handleRequest($factory->createServerRequest('GET', '/server-2' . $path));
+        self::assertSame(200, $report->getStatusCode());
+        self::assertStringContainsString('Series on server two', (string) $report->getBody());
+    }
+
     public function testUpdateCheckSeesBothProfilesAndNeverRecreatesAMissingIndex(): void
     {
         $command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/bin/check-storage.php') . ' 2>&1';

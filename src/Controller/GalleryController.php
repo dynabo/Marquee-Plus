@@ -6,21 +6,26 @@ namespace App\Controller;
 
 use App\Config\PlexConfig;
 use App\Config\PosterConfig;
+use App\Config\ServerProfile;
 use App\Database\PlexItemRepository;
 use App\Poster\GalleryView;
 use App\Poster\Poster;
 use App\Poster\PosterCategory;
 use App\Poster\PosterFactsIndex;
 use App\Poster\PosterLibrary;
+use App\Poster\SortOrder;
 use App\Poster\Wall\WallVisibility;
 use App\Support\Flash;
 use App\Support\LastCategory;
+use App\Support\Scalar;
 use App\Support\Session\SessionInterface;
 use App\Support\SortPreference;
+use PDOException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Exception\HttpNotFoundException;
 use Slim\Views\Twig;
+use Throwable;
 
 /**
  * The poster gallery: category tabs, search, and a paginated grid.
@@ -36,6 +41,7 @@ final class GalleryController
         private readonly SessionInterface $session,
         private readonly PosterConfig $posterConfig,
         private readonly WallVisibility $wallVisibility,
+        private readonly ServerProfile $server,
     ) {
     }
 
@@ -56,6 +62,40 @@ final class GalleryController
             throw new HttpNotFoundException($request);
         }
 
+        try {
+            return $this->gallery($request, $response, $view);
+        } catch (Throwable $e) {
+            // PHP-FPM forwards this to Portainer even if /config/data is unwritable.
+            // Keep request parameters, file paths and exception messages private.
+            error_log(sprintf(
+                'Marquee gallery server=%d view=%s error=%s source=%s:%d sqlite=%d',
+                $this->server->second ? 2 : 1,
+                $view->value,
+                $e::class,
+                basename($e->getFile()),
+                $e->getLine(),
+                $e instanceof PDOException ? Scalar::int($e->errorInfo[1] ?? null) : 0,
+            ));
+
+            // Never render the normal controls with missing mappings: a linked
+            // poster would appear unlinked and offer deletion.
+            $page = max(1, Scalar::int($request->getQueryParams()['page'] ?? null));
+            $facts = new PosterFactsIndex();
+            $result = $view->category === null
+                ? $this->library->browseAll(null, $page, SortOrder::DateAdded, $facts)
+                : $this->library->browse($view->category, null, $page, SortOrder::DateAdded, $facts);
+
+            return $this->twig->render($response->withHeader('Cache-Control', 'no-store'), 'gallery_readonly.html.twig', [
+                'view' => $view,
+                'result' => $result,
+                'tabs' => $this->tabs($view),
+                'database_error' => $e instanceof PDOException,
+            ]);
+        }
+    }
+
+    private function gallery(ServerRequestInterface $request, ResponseInterface $response, GalleryView $view): ResponseInterface
+    {
         $params = $request->getQueryParams();
         $query = isset($params['q']) && is_string($params['q']) ? $params['q'] : '';
         // A set is addressed by the Plex rating key of the item it belongs to.

@@ -7,6 +7,7 @@ namespace App\Plex\Connection;
 use App\Config\PlexConfig;
 use App\Database\PlexServerRepository;
 use App\Plex\PlexClient;
+use PDOException;
 
 /**
  * Reports how Marquee stands with Plex.
@@ -38,7 +39,14 @@ final class PlexConnectionStatus
      */
     public function current(): PlexConnectionState
     {
-        return $this->state($this->config->isConfigured() ? $this->servers->name() : null);
+        try {
+            $name = $this->config->isConfigured() ? $this->servers->name() : null;
+        } catch (PDOException) {
+            // A missing cached name must not take down both servers' headers.
+            $name = null;
+        }
+
+        return $this->state($name);
     }
 
     /**

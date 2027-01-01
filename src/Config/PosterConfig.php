@@ -21,6 +21,7 @@ final class PosterConfig
      * bootstrap corrects.
      */
     public const MINIMUM_PER_PAGE = 1;
+    public const MAXIMUM_PER_PAGE = 200;
 
     /**
      * The smallest maximum upload size this will resolve, in bytes.
@@ -44,7 +45,7 @@ final class PosterConfig
     public static function resolve(SettingsStore $store): self
     {
         return new self(
-            perPage: max(self::MINIMUM_PER_PAGE, $store->int(SettingKey::ImagesPerPage)),
+            perPage: max(self::MINIMUM_PER_PAGE, min(self::MAXIMUM_PER_PAGE, $store->int(SettingKey::ImagesPerPage))),
             maxFileSize: max(self::MINIMUM_FILE_SIZE, $store->int(SettingKey::MaxFileSize)),
             // Not a setting. The list is what the image pipeline can actually
             // decode, so offering it as a choice would let an install ask for a

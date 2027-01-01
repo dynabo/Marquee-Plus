@@ -15,6 +15,11 @@ use App\Tests\AppTestCase;
 use App\Tests\Support\FakePlexClient;
 use App\Tests\Support\FakePlexPosterWriter;
 use App\Tests\Support\MakesImages;
+use GuzzleHttp\Client;
+use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Response;
 use Psr\Log\LoggerInterface;
 use ReflectionProperty;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -172,6 +177,83 @@ final class PlexImportTest extends AppTestCase
             fn (string $f): bool => is_file($this->postersDir . '/movies/' . $f),
         );
         self::assertCount(1, $files);
+    }
+
+    public function testImportDetailsSeparateFailuresFromUnchangedPostersAndExpireOnNextRun(): void
+    {
+        $library = new PlexLibrary('1', 'Films', 'movie');
+        $movies = [];
+        for ($i = 1; $i <= 27; ++$i) {
+            $movies[] = new PlexItem((string) $i, PlexMediaType::Movie, 'Film ' . $i, 2001, '/p/' . $i, 'Films');
+        }
+        $fake = new FakePlexClient([$library], ['1' => $movies], failingKeys: ['27']);
+        $app = $this->makeSignedInApp(
+            ['POSTERS_DIR' => $this->postersDir, 'DATA_DIR' => $this->dataDir, 'UI_LANGUAGE' => 'fr'],
+            [PlexClient::class => static fn (): PlexClient => $fake],
+        );
+        $form = ['sections' => ['1'], 'types' => ['movie']];
+        $this->postForm($app, '/plex/import', $form);
+        $this->postForm($app, '/plex/import', $form);
+        $summary = (string) $this->get($app, '/plex/import/status')->getBody();
+        self::assertStringNotContainsString('Film 27', $summary);
+        $status = json_decode($summary, true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($status);
+        self::assertSame(1, $status['failed']);
+        self::assertSame(26, $status['skipped']);
+        self::assertIsString($status['id']);
+        $path = '/plex/import/details?id=' . $status['id'] . '&kind=';
+        $failed = $this->get($app, $path . 'failed');
+        self::assertSame('no-store', $failed->getHeaderLine('Cache-Control'));
+        $report = json_decode((string) $failed->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($report);
+        self::assertIsArray($report['items']);
+        self::assertCount(1, $report['items']);
+        self::assertSame([
+            'title' => 'Film 27', 'year' => '2001', 'library' => 'Films', 'key' => '27', 'type' => 'Film',
+            'reason' => 'La requête vers Plex a échoué. Vérifiez la connexion et réessayez.',
+        ], $report['items'][0]);
+        $second = (string) $this->get($app, $path . 'skipped&page=2')->getBody();
+        self::assertStringContainsString('Film 26', $second);
+        self::assertStringNotContainsString('Film 25', $second);
+        self::assertStringNotContainsString('Film 27', $second);
+        self::assertSame(404, $this->get($app, $path . 'other')->getStatusCode());
+        $html = (string) $this->get($app, '/plex')->getBody();
+        self::assertStringContainsString('Voir les échecs', $html);
+        self::assertStringContainsString('Voir les affiches inchangées', $html);
+        $this->postForm($app, '/plex/import', $form);
+        self::assertSame(404, $this->get($app, $path . 'failed')->getStatusCode());
+    }
+
+    public function testPlexPosterErrorsAreActionableAndDoNotExposeRequestDetails(): void
+    {
+        $mock = new MockHandler([
+            new Response(200, [], '<MediaContainer><Directory key="2" type="show" title="TV"/></MediaContainer>'),
+            new Response(200, [], '<MediaContainer><Directory ratingKey="1" title="Missing"/>'
+                . '<Directory ratingKey="2" title="Removed" thumb="/private"/>'
+                . '<Directory ratingKey="3" title="Invalid" thumb="/bad"/>'
+                . '<Directory ratingKey="4" title="Working" thumb="/good"/></MediaContainer>'),
+            new Response(404, [], 'private response'),
+            new Response(200, [], 'unexpected HTML'),
+            new Response(200, [], $this->pngBytes(3, 5)),
+        ]);
+        $app = $this->makeSignedInApp(
+            ['POSTERS_DIR' => $this->postersDir, 'DATA_DIR' => $this->dataDir],
+            [ClientInterface::class => new Client(['handler' => HandlerStack::create($mock)])],
+        );
+        $this->postForm($app, '/plex/import', ['sections' => ['2'], 'types' => ['show']]);
+        $status = json_decode((string) $this->get($app, '/plex/import/status')->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($status);
+        self::assertSame(3, $status['failed']);
+        self::assertIsString($status['id']);
+        $report = (string) $this->get($app, '/plex/import/details?kind=failed&id=' . $status['id'])->getBody();
+        self::assertStringContainsString('no poster', $report);
+        self::assertStringContainsString('HTTP 404', $report);
+        self::assertStringContainsString('unreadable image', $report);
+        self::assertStringNotContainsString('private', $report);
+        self::assertStringNotContainsString('Working', $report);
+        $gallery = $this->get($app, '/library/all');
+        self::assertSame(200, $gallery->getStatusCode());
+        self::assertStringContainsString('Working', (string) $gallery->getBody());
     }
 
     /**
